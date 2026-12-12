@@ -85,14 +85,30 @@ const AuthCard: React.FC<AuthCardProps> = ({
     setError('');
     setInfoMessage('');
     const supabase = getSupabaseClient();
-    if (!supabase) {
+    const cfg = getSupabaseConfig();
+    if (!supabase || !cfg.url || !cfg.anonKey) {
       setShowConfigPanel(true);
-      setError('Connect your Supabase Project URL & Anon Key below first to enable Google and Microsoft Sign-In.');
+      setError('Connect your Supabase Project URL & Publishable Key below first.');
       return;
     }
 
     setOauthLoading(provider);
     try {
+      const settingsRes = await fetch(`${cfg.url}/auth/v1/settings`, {
+        headers: { apikey: cfg.anonKey },
+      }).catch(() => null);
+      if (settingsRes?.ok) {
+        const settingsData = await settingsRes.json().catch(() => null);
+        if (settingsData?.external && settingsData.external[provider] === false) {
+          const label = provider === 'azure' ? 'Microsoft (Azure)' : 'Google';
+          setError(
+            `${label} sign-in is not yet enabled in your Supabase project. Turn on ${label} under Supabase Dashboard → Authentication → Sign In / Providers (Callback: ${cfg.url}/auth/v1/callback), or use Email Sign Up / Log In below.`
+          );
+          setOauthLoading(null);
+          return;
+        }
+      }
+
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -187,17 +203,19 @@ const AuthCard: React.FC<AuthCardProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-300 rounded-full text-[11px] font-bold text-emerald-800">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Supabase Auth</span>
+            <span>Supabase Auth Connected</span>
           </span>
-          <button
-            type="button"
-            onClick={() => setShowConfigPanel((v) => !v)}
-            className="text-[11px] font-mono font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-            title="Configure Supabase URL & Anon Key"
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            <span>{supabaseReady ? 'Supabase Linked' : 'Setup Supabase'}</span>
-          </button>
+          {!supabaseReady && (
+            <button
+              type="button"
+              onClick={() => setShowConfigPanel((v) => !v)}
+              className="text-[11px] font-mono font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+              title="Configure Supabase URL & Publishable Key"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+              <span>Setup Supabase</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-2 border-2 border-[#0A0A0A] rounded-lg overflow-hidden">
@@ -288,7 +306,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
       )}
 
       {error && (
-        <div className="p-3 bg-red-50 border-2 border-red-600 rounded-lg text-xs font-mono font-bold text-red-700">
+        <div className="p-3 bg-red-50 border-2 border-red-600 rounded-lg text-xs font-mono font-bold text-red-700 break-words [overflow-wrap:anywhere]">
           {error}
         </div>
       )}
@@ -366,10 +384,10 @@ const AuthCard: React.FC<AuthCardProps> = ({
           className="p-3.5 bg-slate-50 border-2 border-slate-300 rounded-xl space-y-2.5"
         >
           <div className="text-[11px] font-display font-bold text-slate-900">
-            Configure Supabase Project (`VITE_SUPABASE_URL` &amp; `VITE_SUPABASE_ANON_KEY`)
+            Connect Supabase Project
           </div>
           <p className="text-[10px] text-slate-600 leading-relaxed">
-            Add your Supabase Project URL and public Anon Key here (or in <code>.env</code>) and enable Email, Google, and Azure (Microsoft) under Supabase Dashboard → Authentication → Providers.
+            Paste your Supabase Project URL and Publishable / Anon Key below and enable Email, Google, and Azure (Microsoft) under Authentication → Providers.
           </p>
           <input
             type="url"
@@ -382,7 +400,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
             type="text"
             value={sbAnonKey}
             onChange={(e) => setSbAnonKey(e.target.value)}
-            placeholder="eyJhbGciOi... (Supabase anon public key)"
+            placeholder="sb_publishable_... or eyJhbGciOi..."
             className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-[11px] font-mono focus:outline-none"
           />
           <button

@@ -80,8 +80,8 @@ const server = http.createServer(async (req, res) => {
     // Also accept verified Supabase Auth Bearer sessions seamlessly
     if (!currentUser && req.headers.authorization?.startsWith('Bearer ')) {
       const sbToken = req.headers.authorization.slice(7).trim();
-      const sbUrl = String(process.env.VITE_SUPABASE_URL || req.headers['x-supabase-url'] || '').trim().replace(/\/$/, '');
-      const sbKey = String(process.env.VITE_SUPABASE_ANON_KEY || req.headers['x-supabase-anon-key'] || '').trim();
+      const sbUrl = String(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || req.headers['x-supabase-url'] || '').trim().replace(/\/$/, '');
+      const sbKey = String(process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || req.headers['x-supabase-anon-key'] || '').trim();
       if (sbToken && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(sbUrl) && sbKey) {
         try {
           const sbRes = await fetch(`${sbUrl}/auth/v1/user`, {
