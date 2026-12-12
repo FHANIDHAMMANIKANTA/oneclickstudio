@@ -253,14 +253,14 @@ const AuthCard: React.FC<AuthCardProps> = ({
           </h2>
           <p className="text-xs text-slate-600 mt-1">
             {isSignUp
-              ? 'Sign up via Google, Microsoft, or Email to connect your 8 social media accounts.'
+              ? 'Sign up via Google or Email to connect your 8 social media accounts.'
               : 'Access your connected social media analyzer, studio, and scheduler.'}
           </p>
         </div>
       </div>
 
-      {/* Social OAuth Buttons: Google & Microsoft */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      {/* Social OAuth Button: Google */}
+      <div>
         <button
           type="button"
           onClick={() => handleOAuth('google')}
@@ -272,21 +272,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
           ) : (
             <GoogleIcon />
           )}
-          <span>Google</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleOAuth('azure')}
-          disabled={oauthLoading !== null}
-          className="w-full py-2.5 px-3 bg-white hover:bg-slate-50 text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-lg font-display font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-brutal-sm cursor-pointer disabled:opacity-60"
-        >
-          {oauthLoading === 'azure' ? (
-            <RefreshCw className="w-4 h-4 animate-spin" />
-          ) : (
-            <MicrosoftIcon />
-          )}
-          <span>Microsoft</span>
+          <span>Continue with Google</span>
         </button>
       </div>
 

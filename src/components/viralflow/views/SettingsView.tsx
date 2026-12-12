@@ -280,7 +280,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>Supabase Auth Ready</span>
             </div>
             <h3 className="font-display text-xl font-black text-[#0A0A0A]">
-              Sign up or log in with Google, Microsoft, or Email
+              Sign up or log in with Google or Email
             </h3>
             <p className="text-xs text-neutral-600">
               Sign in via Supabase so your 8 connected social media accounts sync safely to your profile.
