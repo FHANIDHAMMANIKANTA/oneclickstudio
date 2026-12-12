@@ -14,6 +14,8 @@ import { AnalyticsView } from './components/viralflow/views/AnalyticsView';
 import { MediaView } from './components/viralflow/views/MediaView';
 import { SettingsView } from './components/viralflow/views/SettingsView';
 import { getPendingPost } from './utils/composerStorage';
+import { apiClient, AuthUser, ConnectedAccountData } from './utils/apiClient';
+import { AnalyzerPlatform } from './components/viralflow/SocialAccountAnalyzer';
 
 export function App() {
   // View mode: 'landing' for the public marketing site, 'app' for the creator dashboard
@@ -27,11 +29,34 @@ export function App() {
       }
       if (window.location.hash === '#composer') return 'composer';
     }
-    return 'video_editor';
+    return 'settings';
   });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [userEmail, setUserEmail] = useState('admin@hiveposters.ai');
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [connectedAccounts, setConnectedAccounts] = useState<ConnectedAccountData[]>([]);
+  const [dashboardPlatform, setDashboardPlatform] = useState<AnalyzerPlatform>('instagram');
   const [creditsRemaining, setCreditsRemaining] = useState(245);
+
+  useEffect(() => {
+    apiClient
+      .getMe()
+      .then((res) => {
+        setCurrentUser(res.user);
+        setConnectedAccounts(res.accounts || []);
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const connectedParam = params.get('connected') as AnalyzerPlatform | null;
+          if (connectedParam) {
+            setDashboardPlatform(connectedParam);
+            setActiveTab('dashboard');
+          } else if (res.user && res.accounts && res.accounts.length > 0 && !params.get('tab')) {
+            setDashboardPlatform(res.accounts[0].platform);
+            setActiveTab('dashboard');
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [composerInitialCaption, setComposerInitialCaption] = useState<string | undefined>(undefined);
   const [composerInitialMedia, setComposerInitialMedia] = useState<{ url: string; type: 'video' | 'image'; name: string } | undefined>(undefined);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -189,11 +214,14 @@ export function App() {
           <Sidebar
             activeTab={activeTab}
             onTabChange={setActiveTab}
-            userEmail={userEmail}
+            userEmail={currentUser ? currentUser.email : 'Not signed in'}
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={toggleSidebar}
-            onLogout={() => {
-              setIsAuthModalOpen(true);
+            onLogout={async () => {
+              await apiClient.logout().catch(() => {});
+              setCurrentUser(null);
+              setConnectedAccounts([]);
+              setActiveTab('settings');
             }}
             onViewLanding={() => setViewMode('landing')}
           />
@@ -217,6 +245,12 @@ export function App() {
                 <DashboardView
                   onNavigate={setActiveTab}
                   onNewPost={() => setActiveTab('composer')}
+                  connectedAccounts={connectedAccounts}
+                  selectedPlatform={dashboardPlatform}
+                  onSelectPlatform={setDashboardPlatform}
+                  onAccountUpdated={(acc) => {
+                    setConnectedAccounts((prev) => [acc, ...prev.filter((a) => a.platform !== acc.platform)]);
+                  }}
                 />
               )}
 
@@ -263,7 +297,21 @@ export function App() {
                 />
               )}
 
-              {activeTab === 'settings' && <SettingsView />}
+              {activeTab === 'settings' && (
+                <SettingsView
+                  currentUser={currentUser}
+                  connectedAccounts={connectedAccounts}
+                  onAuthChange={(user, accs) => {
+                    setCurrentUser(user);
+                    setConnectedAccounts(accs);
+                  }}
+                  onAccountConnectedAndAnalyze={(platform) => {
+                    setDashboardPlatform(platform as AnalyzerPlatform);
+                    setActiveTab('dashboard');
+                  }}
+                  onGoToDashboard={() => setActiveTab('dashboard')}
+                />
+              )}
             </main>
           </div>
         </div>
@@ -273,9 +321,16 @@ export function App() {
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onLoginSuccess={(email) => {
-          setUserEmail(email);
+        onLoginSuccess={(user, accs) => {
+          setCurrentUser(user);
+          setConnectedAccounts(accs);
           setViewMode('app');
+          if (accs.length > 0) {
+            setDashboardPlatform(accs[0].platform);
+            setActiveTab('dashboard');
+          } else {
+            setActiveTab('settings');
+          }
         }}
       />
     </div>

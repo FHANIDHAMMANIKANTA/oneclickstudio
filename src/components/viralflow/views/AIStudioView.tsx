@@ -68,10 +68,8 @@ export const AIStudioView: React.FC<AIStudioViewProps> = ({
   const [selectedOptionFilter, setSelectedOptionFilter] = useState<'all' | number>('all');
   const [results, setResults] = useState<Array<{ title: string; text: string; score: number }>>([]);
 
-  // Live API Keys (from localStorage or environment variables)
-  const [apiKey] = useState<string>(() => localStorage.getItem('gemini_api_key') || (import.meta.env.VITE_GEMINI_API_KEY as string) || '');
-  const [metaApiKey] = useState<string>(() => localStorage.getItem('meta_api_key') || (import.meta.env.VITE_META_API_KEY as string) || 'LLM_2678853565872900_Ja86pLaiDzuWr3xFJywnjA98V6Q');
-  const [openaiApiKey] = useState<string>(() => localStorage.getItem('openai_api_key') || (import.meta.env.VITE_OPENAI_API_KEY as string) || '');
+  // Live API Key (loaded from environment variable if configured)
+  const [apiKey] = useState<string>(() => (import.meta.env.VITE_GEMINI_API_KEY as string) || '');
 
   // Generate on tab change or initial mount
   useEffect(() => {

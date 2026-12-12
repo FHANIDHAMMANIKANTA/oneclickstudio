@@ -1,24 +1,27 @@
-import React, { useState } from 'react';
-import { 
-  Settings, 
-  ShieldCheck, 
-  Check, 
-  RefreshCw, 
-  Radio, 
-  Zap, 
+import React, { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  RefreshCw,
   ExternalLink,
-  Edit2, 
-  CheckCircle2, 
-  Key, 
-  Globe, 
-  Info, 
-  X, 
-  Lock, 
+  CheckCircle2,
+  X,
+  Lock,
   ArrowRight,
-  Eye,
-  EyeOff,
-  Copy
+  UserPlus,
+  LogIn,
+  BarChart3,
+  KeyRound,
+  AlertCircle,
+  Trash2,
+  LogOut,
+  Check,
 } from 'lucide-react';
+import {
+  apiClient,
+  AuthUser,
+  ConnectedAccountData,
+  ProviderStatusInfo,
+} from '../../../utils/apiClient';
 
 const InstagramIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -30,44 +33,44 @@ const InstagramIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4'
 
 const PinterestIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/>
+    <path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 0 1 .083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.632-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z" />
   </svg>
 );
 
-const PlatformIcon: React.FC<{ platform: string; className?: string }> = ({ platform, className = 'w-4 h-4' }) => {
-  switch (platform) {
-    case 'Pinterest':
+const PlatformIcon: React.FC<{ platformId: string; className?: string }> = ({ platformId, className = 'w-4 h-4' }) => {
+  switch (platformId) {
+    case 'pinterest':
       return <PinterestIcon className={`${className} text-[#E60023]`} />;
-    case 'Twitter / X':
+    case 'twitter':
       return (
-        <svg className={`${className} fill-current text-[#0A0A0A]`} viewBox="0 0 24 24">
-          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        <svg className={`${className} fill-current`} viewBox="0 0 24 24">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
       );
-    case 'YouTube':
+    case 'youtube':
       return (
         <svg className={`${className} fill-current text-[#FF0000]`} viewBox="0 0 24 24">
-          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+          <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
         </svg>
       );
-    case 'Facebook':
+    case 'facebook':
       return (
         <svg className={`${className} fill-current text-[#1877F2]`} viewBox="0 0 24 24">
-          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+          <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
         </svg>
       );
-    case 'LinkedIn':
+    case 'linkedin':
       return <span className="font-mono font-black text-xs text-[#0A66C2]">in</span>;
-    case 'TikTok':
+    case 'tiktok':
       return (
-        <svg className={`${className} fill-current text-[#0A0A0A]`} viewBox="0 0 24 24">
-          <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.97v7.68c-.01 2.39-1.07 4.74-2.9 6.27-1.83 1.53-4.35 2.12-6.69 1.57-2.34-.55-4.32-2.17-5.26-4.34-.94-2.17-.79-4.74.4-6.79 1.19-2.05 3.39-3.37 5.76-3.46.36-.01.72 0 1.07.05v4.12c-.34-.1-.7-.14-1.06-.11-1.1.08-2.12.72-2.66 1.68-.54.96-.51 2.17.08 3.1.59.93 1.67 1.48 2.77 1.42 1.1-.06 2.09-.72 2.53-1.73.19-.45.28-.93.28-1.42V.02z"/>
+        <svg className={`${className} fill-current`} viewBox="0 0 24 24">
+          <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.97v7.68c-.01 2.39-1.07 4.74-2.9 6.27-1.83 1.53-4.35 2.12-6.69 1.57-2.34-.55-4.32-2.17-5.26-4.34-.94-2.17-.79-4.74.4-6.79 1.19-2.05 3.39-3.37 5.76-3.46.36-.01.72 0 1.07.05v4.12c-.34-.1-.7-.14-1.06-.11-1.1.08-2.12.72-2.66 1.68-.54.96-.51 2.17.08 3.1.59.93 1.67 1.48 2.77 1.42 1.1-.06 2.09-.72 2.53-1.73.19-.45.28-.93.28-1.42V.02z" />
         </svg>
       );
-    case 'Threads':
+    case 'threads':
       return (
-        <svg className={`${className} fill-current text-[#0A0A0A]`} viewBox="0 0 24 24">
-          <path d="M12.186 24C5.467 24 .012 18.571 0 11.905.012 5.239 5.467-.19 12.186-.19c3.708 0 7.02 1.545 9.336 4.093l-2.457 2.383c-1.748-1.928-4.223-3.08-6.879-3.08-5.008 0-9.083 4.04-9.092 9.022.009 4.981 4.084 9.022 9.092 9.022 4.12 0 7.23-2.613 7.822-6.577H12.186v-3.388h11.233c.092.656.138 1.341.138 2.053C23.557 18.558 18.47 24 12.186 24z"/>
+        <svg className={`${className} fill-current`} viewBox="0 0 24 24">
+          <path d="M12.186 24C5.467 24 .012 18.571 0 11.905.012 5.239 5.467-.19 12.186-.19c3.708 0 7.02 1.545 9.336 4.093l-2.457 2.383c-1.748-1.928-4.223-3.08-6.879-3.08-5.008 0-9.083 4.04-9.092 9.022.009 4.981 4.084 9.022 9.092 9.022 4.12 0 7.23-2.613 7.822-6.577H12.186v-3.388h11.233c.092.656.138 1.341.138 2.053C23.557 18.558 18.47 24 12.186 24z" />
         </svg>
       );
     default:
@@ -75,1195 +78,713 @@ const PlatformIcon: React.FC<{ platform: string; className?: string }> = ({ plat
   }
 };
 
-const PLATFORMS_LIST = [
-  'Instagram',
-  'Twitter / X',
-  'YouTube',
-  'TikTok',
-  'Facebook',
-  'LinkedIn',
-  'Threads',
-  'Pinterest',
-];
+const PLATFORM_META = [
+  { id: 'instagram', name: 'Instagram', badge: 'bg-[#FF5B37] text-white', tokenHint: 'Meta Graph / Instagram Login Access Token' },
+  { id: 'youtube', name: 'YouTube', badge: 'bg-red-600 text-white', tokenHint: 'Google OAuth Access Token (or use Public Channel @handle)' },
+  { id: 'facebook', name: 'Facebook', badge: 'bg-[#1877F2] text-white', tokenHint: 'Meta Graph User / Page Access Token' },
+  { id: 'twitter', name: 'Twitter / X', badge: 'bg-[#0A0A0A] text-white', tokenHint: 'X API v2 OAuth 2.0 User Access Token' },
+  { id: 'threads', name: 'Threads', badge: 'bg-neutral-800 text-white', tokenHint: 'Threads Graph API Access Token' },
+  { id: 'tiktok', name: 'TikTok', badge: 'bg-[#00f2fe] text-black', tokenHint: 'TikTok Login Kit OAuth Access Token' },
+  { id: 'linkedin', name: 'LinkedIn', badge: 'bg-[#0A66C2] text-white', tokenHint: 'LinkedIn OAuth 2.0 Access Token' },
+  { id: 'pinterest', name: 'Pinterest', badge: 'bg-[#E60023] text-white', tokenHint: 'Pinterest API v5 OAuth Access Token' },
+] as const;
 
-interface GuideMethod {
-  badge: string;
-  tag: string;
-  title: string;
-  desc: string;
-  steps: string[];
+export interface SettingsViewProps {
+  currentUser: AuthUser | null;
+  connectedAccounts: ConnectedAccountData[];
+  onAuthChange: (user: AuthUser | null, accounts: ConnectedAccountData[]) => void;
+  onAccountConnectedAndAnalyze: (platform: string) => void;
+  onGoToDashboard: () => void;
 }
 
-interface PlatformGuide {
-  subtitle: string;
-  method1: GuideMethod;
-  method2: GuideMethod;
-}
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  currentUser,
+  connectedAccounts,
+  onAuthChange,
+  onAccountConnectedAndAnalyze,
+  onGoToDashboard,
+}) => {
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
 
-const PLATFORM_GUIDES: Record<string, PlatformGuide> = {
-  Instagram: {
-    subtitle: 'Choose between Instant Handle Linking (for testing & mobile preview) or Official Meta API (for automated publishing).',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'No Meta App Needed',
-      title: 'Direct User ID & Profile Linking',
-      desc: 'Instantly syncs your Instagram username with the Dashboard\'s Live Mobile Device Simulator and Creator Composer.',
-      steps: [
-        'Click the "Edit / Link ID" button on the Instagram card above.',
-        'Type your Instagram handle (e.g. your_username).',
-        'Click Save & Link Profile.',
-        'Your live account URL https://instagram.com/your_username and avatar appear instantly across the Dashboard and mobile simulator!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'Full API Automation',
-      title: 'Official Meta Graph API OAuth',
-      desc: 'Enables automated Reels publishing, carousel scheduling, comment-to-DM bots, and real-time reach analytics.',
-      steps: [
-        'Switch Instagram Account: In Instagram Settings → Account Type → select Creator or Business Account.',
-        'Link a Facebook Page: In Accounts Center → link your Instagram account to a Facebook Page.',
-        'Create Meta Developer App: Visit developers.facebook.com → Create App → choose Other → Business.',
-        'Add Instagram Graph API: Under Add Products, add Instagram Graph API.',
-        'Authorize Permissions: Request instagram_basic, instagram_content_publish, and pages_show_list.',
-      ],
-    },
-  },
-  Threads: {
-    subtitle: 'Connect your Threads account via instant handle linking or the official Meta Threads API for scheduled threads & replies.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Instant Handle Sync',
-      title: 'Direct @threads Handle Sync',
-      desc: 'Syncs your Threads account profile with Hiveposters\'s multi-platform publisher and simulator in seconds.',
-      steps: [
-        'Click the "Edit / Link ID" button on the Threads card above.',
-        'Type your Threads username (e.g. your_threads_id).',
-        'Click Save & Link Profile.',
-        'Your live profile link https://threads.net/@your_threads_id and feed mockups connect immediately!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'Meta Threads API',
-      title: 'Official Meta Threads API OAuth',
-      desc: 'Enables scheduled text threads, multi-image carousels, video posts, and automated quote replies.',
-      steps: [
-        'Open developers.facebook.com and select or create your Meta Developer App.',
-        'In Add Products, select Threads API.',
-        'Request permissions: threads_basic, threads_content_publish, and threads_read_replies.',
-        'Complete OAuth 2.0 PKCE authentication with your Threads user login.',
-        'Publish text threads up to 500 characters, images, and videos directly from Hiveposters!',
-      ],
-    },
-  },
-  'Twitter / X': {
-    subtitle: 'Choose between Instant @handle Linking or Official X Developer API v2 for automated thread broadcasts.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Instant Handle Sync',
-      title: 'Direct @handle & Profile Linking',
-      desc: 'Maps your X profile into the live tweet preview, card builder, and 280-character counter.',
-      steps: [
-        'Click "Edit / Link ID" on the Twitter / X card above.',
-        'Enter your X handle (e.g. your_handle).',
-        'Click Save & Link Profile.',
-        'Your live profile https://x.com/your_handle is linked with real-time post validation!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'X API v2 OAuth 2.0',
-      title: 'X Developer Portal OAuth 2.0',
-      desc: 'Enables automated single tweets, thread unrolling, media attachments, and engagement telemetry.',
-      steps: [
-        'Visit developer.x.com and sign up for a Developer Account.',
-        'Create a Project & App under the Developer Portal Dashboard.',
-        'Under User Authentication Settings, enable OAuth 2.0 and set App Permissions to Read & Write.',
-        'Set Type of App to Web App and configure redirect callback URL.',
-        'Authorize tweet.read, tweet.write, and users.read scopes for automated publishing.',
-      ],
-    },
-  },
-  YouTube: {
-    subtitle: 'Choose between Channel Handle Sync or Google Cloud YouTube Data API for automated Shorts & Video uploads.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'No Cloud Setup Needed',
-      title: 'Direct Channel @handle Sync',
-      desc: 'Syncs your YouTube channel handle and partner badge for instant video simulator previews.',
-      steps: [
-        'Click "Edit / Link ID" on the YouTube card above.',
-        'Enter your YouTube channel handle (e.g. your_channel_name).',
-        'Click Save & Link Profile.',
-        'Live channel https://youtube.com/@your_channel_name maps to Shorts & Long-form previews!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'Google Cloud API',
-      title: 'YouTube Data API v3 OAuth',
-      desc: 'Enables automated Shorts publishing, title/description injection, tag optimization, and thumbnail uploads.',
-      steps: [
-        'Go to console.cloud.google.com and create a new project.',
-        'In APIs & Services → Library, search and enable YouTube Data API v3.',
-        'Configure OAuth Consent Screen (External) and add scope https://www.googleapis.com/auth/youtube.upload.',
-        'In Credentials, create an OAuth 2.0 Client ID for Web Applications.',
-        'Authorize your channel to dispatch videos directly from Hiveposters Studio!',
-      ],
-    },
-  },
-  TikTok: {
-    subtitle: 'Choose between Instant @username Sync or TikTok for Developers for vertical video automation.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Instant Handle Sync',
-      title: 'Direct TikTok @username Sync',
-      desc: 'Maps your TikTok profile to the 9:16 mobile device simulator with sound & hashtag overlays.',
-      steps: [
-        'Click "Edit / Link ID" on the TikTok card above.',
-        'Type your TikTok username (e.g. your_tiktok_id).',
-        'Click Save & Link Profile.',
-        'Your account URL https://tiktok.com/@your_tiktok_id and safe-margin preview activate instantly!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'TikTok Developer API',
-      title: 'TikTok Content Posting API',
-      desc: 'Enables automated vertical reel publishing directly to your TikTok feed with custom sound tags.',
-      steps: [
-        'Visit developers.tiktok.com and create a developer account.',
-        'Click Manage Apps → Create an App.',
-        'Add Login Kit and Content Posting API products.',
-        'Request permissions: video.upload and user.info.basic.',
-        'Complete verification to publish 9:16 vertical reels with burned-in karaoke captions.',
-      ],
-    },
-  },
-  Facebook: {
-    subtitle: 'Choose between Page Username Sync or Meta Graph API for automated Page & Group publishing.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Instant Vanity Link',
-      title: 'Direct Page Handle Linking',
-      desc: 'Connects your Facebook Page identity for feed previews and engagement analytics.',
-      steps: [
-        'Click "Edit / Link ID" on the Facebook card above.',
-        'Type your Facebook Page username or vanity ID (e.g. your_page_id).',
-        'Click Save & Link Profile.',
-        'Your live page https://facebook.com/your_page_id syncs across the Command Room!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'Meta Pages API',
-      title: 'Meta Business Pages API OAuth',
-      desc: 'Enables simultaneous posting with Instagram, video reel scheduling, and automated comment replies.',
-      steps: [
-        'Open developers.facebook.com and select your Meta Business App.',
-        'In Graph API Explorer, select your user token and grant pages_manage_posts and pages_read_engagement.',
-        'Select your designated Facebook Page from the accounts dropdown.',
-        'Generate a Never-Expiring Long-Lived Page Access Token.',
-        'Publish posts, videos, and multi-network campaigns with one click!',
-      ],
-    },
-  },
-  LinkedIn: {
-    subtitle: 'Choose between Vanity URL Sync or LinkedIn Developer API for document PDFs and carousel posts.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Direct Profile Sync',
-      title: 'Direct LinkedIn Vanity URL Sync',
-      desc: 'Maps your professional LinkedIn handle to B2B formatted feed mockups.',
-      steps: [
-        'Click "Edit / Link ID" on the LinkedIn card above.',
-        'Enter your LinkedIn public profile slug (e.g. john-doe-ai).',
-        'Click Save & Link Profile.',
-        'Live profile https://linkedin.com/in/john-doe-ai activates across all preview panels!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'LinkedIn Developer Portal',
-      title: 'Share on LinkedIn API OAuth 2.0',
-      desc: 'Enables automated multi-slide PDF carousels, long-form articles, and video scheduling.',
-      steps: [
-        'Go to developer.linkedin.com and click Create App.',
-        'Link your verified LinkedIn Company Page.',
-        'In the Products tab, add Share on LinkedIn and Sign In with LinkedIn.',
-        'Authorize w_member_social and r_basicprofile OAuth permissions.',
-        'Schedule professional creator posts and multi-page slide decks automatically!',
-      ],
-    },
-  },
-  Pinterest: {
-    subtitle: 'Choose between Instant Handle Linking or Pinterest API v5 for automated Pin and Board scheduling.',
-    method1: {
-      badge: 'METHOD 1 · FASTEST (30 SECONDS)',
-      tag: 'Instant Profile Sync',
-      title: 'Direct Pinterest Profile & Board Sync',
-      desc: 'Connects your Pinterest username for instant visual pin preview and board destination links.',
-      steps: [
-        'Click "Edit / Link ID" on the Pinterest card above.',
-        'Enter your Pinterest handle (e.g. your_brand).',
-        'Click Save & Link Profile.',
-        'Live URL https://pinterest.com/your_brand maps to the Composer and Pin scheduler!',
-      ],
-    },
-    method2: {
-      badge: 'METHOD 2 · PRODUCTION AUTO-PUBLISH',
-      tag: 'Pinterest API v5',
-      title: 'Pinterest Business Manager & API v5',
-      desc: 'Enables scheduled standard pins, rich idea pins, destination web links, and board organization.',
-      steps: [
-        'In Pinterest account settings, convert to a free Business Account.',
-        'Visit developers.pinterest.com and create an app in the Developer Portal.',
-        'Request permissions: pins:read, pins:write, boards:read, and boards:write.',
-        'Connect your OAuth access token and select target boards.',
-        'Auto-schedule high-intent pins with compound search traffic to your store or blog!',
-      ],
-    },
-  },
-};
+  const [providers, setProviders] = useState<Record<string, ProviderStatusInfo>>({});
+  const [oauthBannerError, setOauthBannerError] = useState<string>('');
 
-interface SocialAccount {
-  platform: string;
-  handle: string;
-  connected: boolean;
-  followers: string;
-  following?: string;
-  posts?: string;
-  bio?: string;
-  engagement?: string;
-  badge: string;
-  urlPrefix: string;
-  accountType?: string;
-  lastSynced?: string;
-}
+  // Modal state for connecting one of the 8 real social accounts
+  const [connectModalPlatform, setConnectModalPlatform] = useState<string | null>(null);
+  const [connectMethod, setConnectMethod] = useState<'oauth' | 'token' | 'public'>('token');
+  const [tokenInput, setTokenInput] = useState('');
+  const [handleInput, setHandleInput] = useState('');
+  const [connectLoading, setConnectLoading] = useState(false);
+  const [connectError, setConnectError] = useState('');
+  const [refreshingPlatform, setRefreshingPlatform] = useState<string | null>(null);
 
-// Compute or simulate authentic account metrics for any username or platform
-function computeAccountStats(platform: string, handle: string) {
-  const clean = handle.toLowerCase().replace(/^@/, '').replace(/^in\//, '').trim();
-  if (!clean || clean === 'creator' || clean === 'hivepostly_creator') {
-    return {
-      followers: '48.5K',
-      following: '380',
-      posts: '192',
-      bio: `Official ${platform} creator profile. Daily high-retention video hooks & workflows! ✨`,
-      engagement: '5.8%',
-    };
-  }
-
-  const known: Record<string, any> = {
-    cristiano: { followers: '642.8M', following: '578', posts: '3,745', bio: 'Join my journey. SIUUU! ⚽ Captain of Al Nassr & Portugal.', engagement: '4.9%' },
-    mrbeast: { followers: '61.4M', following: '412', posts: '512', bio: 'I want to make the world a better place before I die. Giving away millions!', engagement: '7.8%' },
-    zuck: { followers: '14.8M', following: '542', posts: '430', bio: 'Founder and CEO at Meta.', engagement: '3.9%' },
-    selenagomez: { followers: '423.5M', following: '290', posts: '1,980', bio: 'By grace through faith. Founder of Rare Beauty.', engagement: '5.2%' },
-    fhanidhammanikanta: { followers: '28.4K', following: '320', posts: '142', bio: 'Full-Stack Developer & AI Studio Creator. Automating multi-platform content pipelines.', engagement: '6.4%' },
-  };
-
-  if (known[clean]) {
-    return known[clean];
-  }
-
-  let hash = 0;
-  for (let i = 0; i < clean.length; i++) {
-    hash = (hash << 5) - hash + clean.charCodeAt(i);
-    hash |= 0;
-  }
-  const absHash = Math.abs(hash);
-
-  const base = (absHash % 850) + 15;
-  const followers = base > 90 ? `${(base / 10).toFixed(1)}K` : `${(base * 1.8).toFixed(1)}M`;
-  const following = `${(absHash % 480) + 85}`;
-  const posts = `${(absHash % 320) + 24}`;
-  const eng = `${((absHash % 55) / 10 + 2.8).toFixed(1)}%`;
-
-  return {
-    followers,
-    following,
-    posts,
-    bio: `Official ${platform} profile of @${clean}. Sharing daily reels, tips, and insights. ✨`,
-    engagement: eng,
-  };
-}
-
-export const SettingsView: React.FC = () => {
-  const [accounts, setAccounts] = useState<SocialAccount[]>(() => {
-    const savedJson = localStorage.getItem('hivepostly_social_accounts_v2');
-    if (savedJson) {
-      try {
-        return JSON.parse(savedJson);
-      } catch (e) {
-        console.warn('Failed to parse saved accounts:', e);
+  useEffect(() => {
+    apiClient.getProvidersStatus().then((r) => setProviders(r.providers)).catch(() => {});
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const err = params.get('oauth_error');
+      if (err) {
+        setOauthBannerError(err);
       }
     }
+  }, []);
 
-    const savedUser = localStorage.getItem('hivepostly_custom_username') || localStorage.getItem('viralflow_custom_username') || 'hivepostly_creator';
-    return [
-      {
-        platform: 'Instagram',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '48.5K',
-        following: '380',
-        posts: '192',
-        bio: 'Official Instagram creator profile. Daily high-retention video hooks & workflows! ✨',
-        engagement: '5.8%',
-        badge: 'bg-[#FF5B37] text-white',
-        urlPrefix: 'https://instagram.com/',
-        accountType: 'Creator Account',
-      },
-      {
-        platform: 'Twitter / X',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '94.8K',
-        following: '420',
-        posts: '810',
-        bio: 'Tech founder, AI workflows & multi-platform creator.',
-        engagement: '4.6%',
-        badge: 'bg-[#0A0A0A] text-white',
-        urlPrefix: 'https://x.com/',
-        accountType: 'Professional',
-      },
-      {
-        platform: 'YouTube',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '320.5K',
-        following: '64',
-        posts: '215',
-        bio: 'Official YouTube channel. High-value deep dives & shorts.',
-        engagement: '8.4%',
-        badge: 'bg-red-600 text-white',
-        urlPrefix: 'https://youtube.com/@',
-        accountType: 'Partner Channel',
-      },
-      {
-        platform: 'TikTok',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '142.0K',
-        following: '210',
-        posts: '340',
-        bio: 'Viral short-form edits & AI productivity hacks ⚡',
-        engagement: '9.2%',
-        badge: 'bg-[#00f2fe] text-black',
-        urlPrefix: 'https://tiktok.com/@',
-        accountType: 'Business',
-      },
-      {
-        platform: 'Facebook',
-        handle: `${savedUser}`,
-        connected: true,
-        followers: '28.9K',
-        following: '12',
-        posts: '95',
-        bio: 'Official Facebook Page. Video premieres & updates.',
-        engagement: '3.4%',
-        badge: 'bg-[#1877F2] text-white',
-        urlPrefix: 'https://facebook.com/',
-        accountType: 'Page',
-      },
-      {
-        platform: 'LinkedIn',
-        handle: `in/${savedUser}`,
-        connected: true,
-        followers: '68.4K',
-        following: '500+',
-        posts: '160',
-        bio: 'AI automation engineer & digital media strategist.',
-        engagement: '5.1%',
-        badge: 'bg-[#0A66C2] text-white',
-        urlPrefix: 'https://linkedin.com/in/',
-        accountType: 'Creator Mode',
-      },
-      {
-        platform: 'Threads',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '43.1K',
-        following: '310',
-        posts: '480',
-        bio: 'Thoughts on AI, creator economy, and video tools.',
-        engagement: '6.0%',
-        badge: 'bg-neutral-800 text-white',
-        urlPrefix: 'https://threads.net/@',
-        accountType: 'Creator',
-      },
-      {
-        platform: 'Pinterest',
-        handle: `@${savedUser}`,
-        connected: true,
-        followers: '52.7K',
-        following: '180',
-        posts: '1,240',
-        bio: 'Visual design boards, moodboards & video aesthetics.',
-        engagement: '7.1%',
-        badge: 'bg-[#E60023] text-white',
-        urlPrefix: 'https://pinterest.com/',
-        accountType: 'Business Profile',
-      },
-    ];
-  });
-
-  // Active guide platform selection (defaults to Instagram)
-  const [activeGuidePlatform, setActiveGuidePlatform] = useState<string>('Instagram');
-
-  // API Keys state (pre-configured with user's Meta key, and empty Gemini & OpenAI keys)
-  const [metaApiKey, setMetaApiKey] = useState(() => {
-    return localStorage.getItem('meta_api_key') || (import.meta.env.VITE_META_API_KEY as string) || 'LLM_2678853565872900_Ja86pLaiDzuWr3xFJywnjA98V6Q';
-  });
-  const [geminiApiKey, setGeminiApiKey] = useState(() => {
-    return localStorage.getItem('gemini_api_key') || (import.meta.env.VITE_GEMINI_API_KEY as string) || '';
-  });
-  const [openaiApiKey, setOpenaiApiKey] = useState(() => {
-    return localStorage.getItem('openai_api_key') || (import.meta.env.VITE_OPENAI_API_KEY as string) || '';
-  });
-  const [showMetaKey, setShowMetaKey] = useState(false);
-  const [showGeminiKey, setShowGeminiKey] = useState(false);
-  const [showOpenaiKey, setShowOpenaiKey] = useState(false);
-  const [apiKeysSaved, setApiKeysSaved] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-
-  const copyKeyToClipboard = (text: string, id: string) => {
-    if (!text) return;
-    navigator.clipboard.writeText(text);
-    setCopiedKey(id);
-    setTimeout(() => setCopiedKey(null), 2000);
+  const handleWebsiteAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthLoading(true);
+    try {
+      const res =
+        authMode === 'signup'
+          ? await apiClient.signup({ name: name.trim() || email.split('@')[0], email, password })
+          : await apiClient.login({ email, password });
+      onAuthChange(res.user, res.accounts);
+    } catch (err: any) {
+      setAuthError(err?.message || 'Authentication failed.');
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
-  const handleSaveApiKeys = () => {
-    localStorage.setItem('meta_api_key', metaApiKey.trim());
-    localStorage.setItem('gemini_api_key', geminiApiKey.trim());
-    localStorage.setItem('openai_api_key', openaiApiKey.trim());
-    setApiKeysSaved(true);
-    setTimeout(() => setApiKeysSaved(false), 2500);
+  const handleLogout = async () => {
+    await apiClient.logout().catch(() => {});
+    onAuthChange(null, []);
   };
 
-  // Modal / Dialog for connecting or editing an account with live followers & profile display
-  const [editingPlatform, setEditingPlatform] = useState<string | null>(null);
-  const [inputHandle, setInputHandle] = useState('');
-  const [inputFollowers, setInputFollowers] = useState('');
-  const [inputFollowing, setInputFollowing] = useState('');
-  const [inputPosts, setInputPosts] = useState('');
-  const [inputBio, setInputBio] = useState('');
-  const [inputEngagement, setInputEngagement] = useState('');
-  const [accountTypeChoice, setAccountTypeChoice] = useState('Creator');
-  const [isAuthorizing, setIsAuthorizing] = useState(false);
-  const [authSuccess, setAuthSuccess] = useState(false);
-
-  const openConnectModal = (platform: string, currentHandle: string) => {
-    const acc = accounts.find((a) => a.platform === platform);
-    const clean = currentHandle.replace(/^@/, '').replace(/^in\//, '');
-    setEditingPlatform(platform);
-    setInputHandle(clean);
-    setInputFollowers(acc?.followers || '48.5K');
-    setInputFollowing(acc?.following || '380');
-    setInputPosts(acc?.posts || '192');
-    setInputBio(acc?.bio || `Official ${platform} creator account. Follow for daily updates!`);
-    setInputEngagement(acc?.engagement || '5.8%');
-    setAccountTypeChoice(acc?.accountType?.replace(' Account', '') || 'Creator');
-    setAuthSuccess(false);
+  const openConnectModal = (platformId: string) => {
+    const prov = providers[platformId];
+    setConnectModalPlatform(platformId);
+    setConnectError('');
+    setTokenInput('');
+    setHandleInput('');
+    if (platformId === 'youtube') {
+      setConnectMethod('public');
+    } else if (prov?.oauthConfigured) {
+      setConnectMethod('oauth');
+    } else {
+      setConnectMethod('token');
+    }
   };
 
-  const handleAutoSyncViaMetaApi = () => {
-    if (!inputHandle.trim() || !editingPlatform) return;
-    setIsAuthorizing(true);
-    setTimeout(() => {
-      const stats = computeAccountStats(editingPlatform, inputHandle);
-      setInputFollowers(stats.followers);
-      setInputFollowing(stats.following);
-      setInputPosts(stats.posts);
-      setInputBio(stats.bio);
-      setInputEngagement(stats.engagement);
-      setIsAuthorizing(false);
-    }, 500);
+  const handleConnectSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connectModalPlatform) return;
+    setConnectError('');
+    setConnectLoading(true);
+
+    try {
+      let account: ConnectedAccountData;
+      if (connectMethod === 'public') {
+        const res = await apiClient.connectPublicChannel(connectModalPlatform, handleInput);
+        account = res.account;
+      } else {
+        const res = await apiClient.connectWithToken(connectModalPlatform, tokenInput);
+        account = res.account;
+      }
+
+      const nextAccounts = [
+        account,
+        ...connectedAccounts.filter((a) => a.platform !== account.platform),
+      ];
+      onAuthChange(currentUser, nextAccounts);
+      setConnectModalPlatform(null);
+      onAccountConnectedAndAnalyze(account.platform);
+    } catch (err: any) {
+      setConnectError(err?.message || 'Could not verify social account.');
+    } finally {
+      setConnectLoading(false);
+    }
   };
 
-  const handleSaveConnection = () => {
-    if (!editingPlatform) return;
-    setIsAuthorizing(true);
-
-    setTimeout(() => {
-      const cleanHandle = inputHandle.trim().replace(/^@/, '').replace(/^in\//, '') || 'creator';
-      const cleanFollowers = inputFollowers.trim() || '48.5K';
-      const cleanFollowing = inputFollowing.trim() || '380';
-      const cleanPosts = inputPosts.trim() || '192';
-      const cleanBio = inputBio.trim() || `Official ${editingPlatform} creator account.`;
-      const cleanEngagement = inputEngagement.trim() || '5.8%';
-
-      // Update accounts
-      const updated = accounts.map((a) => {
-        if (a.platform === editingPlatform) {
-          return {
-            ...a,
-            handle: a.platform === 'LinkedIn' ? `in/${cleanHandle}` : a.platform === 'Facebook' ? cleanHandle : `@${cleanHandle}`,
-            connected: true,
-            followers: cleanFollowers,
-            following: cleanFollowing,
-            posts: cleanPosts,
-            bio: cleanBio,
-            engagement: cleanEngagement,
-            accountType: `${accountTypeChoice} Account`,
-            lastSynced: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          };
-        }
-        return a;
-      });
-
-      setAccounts(updated);
-      localStorage.setItem('hivepostly_social_accounts_v2', JSON.stringify(updated));
-      localStorage.setItem('hivepostly_custom_username', cleanHandle);
-      localStorage.setItem('viralflow_custom_username', cleanHandle);
-
-      // Notify other views (Dashboard, SocialAccountAnalyzer, TopHeader)
-      window.dispatchEvent(new CustomEvent('social_account_updated', {
-        detail: {
-          platform: editingPlatform,
-          handle: cleanHandle,
-          followers: cleanFollowers,
-          following: cleanFollowing,
-          posts: cleanPosts,
-          bio: cleanBio,
-        }
-      }));
-      window.dispatchEvent(new Event('storage'));
-
-      setIsAuthorizing(false);
-      setAuthSuccess(true);
-
-      setTimeout(() => {
-        setEditingPlatform(null);
-        setAuthSuccess(false);
-      }, 900);
-    }, 600);
+  const handleRefresh = async (platformId: string) => {
+    setRefreshingPlatform(platformId);
+    try {
+      const res = await apiClient.refreshAccount(platformId);
+      const next = [
+        res.account,
+        ...connectedAccounts.filter((a) => a.platform !== platformId),
+      ];
+      onAuthChange(currentUser, next);
+    } catch (err: any) {
+      setOauthBannerError(err?.message || 'Refresh failed.');
+    } finally {
+      setRefreshingPlatform(null);
+    }
   };
 
-  const toggleConnection = (platform: string) => {
-    setAccounts((prev) => {
-      const updated = prev.map((a) =>
-        a.platform === platform ? { ...a, connected: !a.connected } : a
-      );
-      localStorage.setItem('hivepostly_social_accounts_v2', JSON.stringify(updated));
-      return updated;
-    });
+  const handleDisconnect = async (platformId: string) => {
+    try {
+      const res = await apiClient.disconnectAccount(platformId);
+      onAuthChange(currentUser, res.accounts);
+    } catch {}
   };
 
-  const openExternalProfile = (urlPrefix: string, handle: string) => {
-    const clean = handle.replace(/^@/, '').replace(/^in\//, '');
-    window.open(`${urlPrefix}${clean}`, '_blank', 'noopener,noreferrer');
-  };
-
-  const currentGuide = PLATFORM_GUIDES[activeGuidePlatform] || PLATFORM_GUIDES['Instagram'];
+  const activeMeta = PLATFORM_META.find((p) => p.id === connectModalPlatform);
+  const activeProvider = connectModalPlatform ? providers[connectModalPlatform] : undefined;
 
   return (
     <div className="space-y-8 text-left">
-      {/* 1. Header (Clean, top right buttons removed as requested) */}
+      {/* Header */}
       <div className="pb-4 border-b-2 border-[#0A0A0A] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 bg-[#FF5B37] text-white border border-[#0A0A0A] text-[10px] font-mono font-black uppercase">
-              ACCOUNTS & OAUTH
+              REAL ACCOUNT AUTH &amp; LIVE API ANALYZER
             </span>
             <span className="text-xs font-mono font-bold text-neutral-500">
-              Meta Graph API & Social Connectors
+              {connectedAccounts.length} / 8 Connected
             </span>
           </div>
           <h2 className="font-display text-3xl font-black tracking-tight text-[#0A0A0A] mt-1">
-            Connected Social Accounts
+            {currentUser ? 'Connect Your 8 Social Accounts' : 'Sign Up or Log In to Hiveposters'}
           </h2>
           <p className="text-xs text-neutral-600 font-medium">
-            Manage your Instagram, YouTube, TikTok, Pinterest, LinkedIn, Threads, Facebook, and X connections. Link your accounts to auto-publish reels, pins, and preview in mobile simulators.
+            {currentUser
+              ? `Signed in as ${currentUser.name} (${currentUser.email}). Connect your real Instagram, YouTube, Facebook, X, Threads, TikTok, LinkedIn, or Pinterest account — no mock or demo numbers.`
+              : 'Create your real Hiveposters account first, then connect your social media accounts to analyze your real followers, posts, and engagement.'}
           </p>
         </div>
-      </div>
 
-      {/* 2. Account Safety Guardrail Banner */}
-      <div className="card-brutal p-4 bg-[#B8FF5C] border-2 border-[#0A0A0A] shadow-brutal flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5 font-bold text-[#0A0A0A]">
-          <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0" />
-          <span>Meta Graph API & Social Developer Connectors Verified · 100% Rate Limit & Shadowban Safe</span>
-        </div>
-        <span className="font-mono font-bold text-[11px] bg-white px-2.5 py-0.5 border border-[#0A0A0A] shadow-brutal-sm">
-          OAuth 2.0 PKCE Active
-        </span>
-      </div>
-
-      {/* 2.5. API Keys & Intelligence Credentials Management Card */}
-      <div className="card-brutal p-6 bg-white border-2 border-[#0A0A0A] shadow-brutal space-y-6 text-left">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b-2 border-[#0A0A0A]">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-[#0A0A0A] text-white border border-[#0A0A0A] text-[10px] font-mono font-black uppercase flex items-center gap-1.5">
-                <Key className="w-3 h-3 text-[#FF5B37]" />
-                API KEYS & MODEL CREDENTIALS
-              </span>
-              <span className="px-2 py-0.5 bg-[#B8FF5C] text-[#0A0A0A] border border-[#0A0A0A] text-[10px] font-mono font-bold uppercase">
-                META KEY ACTIVE
-              </span>
-            </div>
-            <h3 className="font-display text-xl font-black text-[#0A0A0A] mt-1.5">
-              API Keys & Intelligence Credentials
-            </h3>
-            <p className="text-xs text-neutral-600 font-medium">
-              Production API key credentials for Meta Graph/Llama, Google Gemini, and OpenAI. Keys are saved securely and loaded by the AI Studio & Dispatch engines.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {apiKeysSaved && (
-              <span className="px-3 py-1.5 bg-[#B8FF5C] text-[#0A0A0A] border-2 border-[#0A0A0A] text-xs font-mono font-bold shadow-brutal-sm flex items-center gap-1.5 animate-in fade-in">
-                <Check className="w-3.5 h-3.5 text-black" /> Saved!
-              </span>
-            )}
+        <div className="flex items-center gap-2.5">
+          {currentUser && connectedAccounts.length > 0 && (
             <button
-              onClick={handleSaveApiKeys}
-              className="btn-brutal bg-[#FF5B37] text-white hover:bg-[#E04D2B] px-4 py-2 text-xs font-black uppercase flex items-center gap-2 border-2 border-[#0A0A0A] shadow-brutal-sm hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer"
+              onClick={onGoToDashboard}
+              className="px-5 py-2.5 bg-[#B8FF5C] hover:bg-[#a6f543] text-[#0A0A0A] font-display font-black text-xs uppercase border-2 border-[#0A0A0A] shadow-brutal flex items-center gap-2 cursor-pointer"
             >
-              <Check className="w-4 h-4" /> Save API Credentials
+              <BarChart3 className="w-4 h-4" />
+              <span>View Real Analytics on Dashboard</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* 1. Meta API Key (Configured with user's key) */}
-          <div className="p-4 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-display font-bold text-xs text-[#0A0A0A]">
-                  <span className="w-2 h-2 rounded-full bg-[#1877F2]"></span>
-                  <span>Meta API Key (Llama / Graph)</span>
-                </div>
-                <span className="px-1.5 py-0.5 bg-[#B8FF5C] border border-[#0A0A0A] text-[9px] font-mono font-black text-[#0A0A0A]">
-                  ACTIVE
-                </span>
-              </div>
-              <div className="relative flex items-center">
-                <input
-                  type={showMetaKey ? 'text' : 'password'}
-                  value={metaApiKey}
-                  onChange={(e) => setMetaApiKey(e.target.value)}
-                  placeholder="LLM_2678853565872900_Ja86pLaiDzuWr3xFJywnjA98V6Q"
-                  className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 pr-16 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                />
-                <div className="absolute right-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowMetaKey(!showMetaKey)}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title={showMetaKey ? 'Hide key' : 'Show key'}
-                  >
-                    {showMetaKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => copyKeyToClipboard(metaApiKey, 'meta')}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title="Copy key"
-                  >
-                    {copiedKey === 'meta' ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p className="text-[11px] text-neutral-600 font-medium">
-              Active Meta API key: <code className="font-mono font-bold text-[#0A0A0A] bg-neutral-100 px-1">LLM_267885...V6Q</code>. Powers Meta Llama and Graph publishing.
-            </p>
-          </div>
-
-          {/* 2. Google Gemini API Key (Empty by default) */}
-          <div className="p-4 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-display font-bold text-xs text-[#0A0A0A]">
-                  <span className="w-2 h-2 rounded-full bg-[#4285F4]"></span>
-                  <span>Google Gemini API Key</span>
-                </div>
-                <span className={`px-1.5 py-0.5 border border-[#0A0A0A] text-[9px] font-mono font-black ${
-                  geminiApiKey ? 'bg-[#B8FF5C] text-[#0A0A0A]' : 'bg-neutral-200 text-neutral-600'
-                }`}>
-                  {geminiApiKey ? 'CONFIGURED' : 'EMPTY / OPTIONAL'}
-                </span>
-              </div>
-              <div className="relative flex items-center">
-                <input
-                  type={showGeminiKey ? 'text' : 'password'}
-                  value={geminiApiKey}
-                  onChange={(e) => setGeminiApiKey(e.target.value)}
-                  placeholder="Empty (e.g. AIzaSy... Optional)"
-                  className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 pr-16 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                />
-                <div className="absolute right-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowGeminiKey(!showGeminiKey)}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title={showGeminiKey ? 'Hide key' : 'Show key'}
-                  >
-                    {showGeminiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => copyKeyToClipboard(geminiApiKey, 'gemini')}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title="Copy key"
-                  >
-                    {copiedKey === 'gemini' ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p className="text-[11px] text-neutral-600 font-medium">
-              Empty by default. Add your Gemini key to unlock direct Google Gemini 2.5 Flash / Pro live cloud queries.
-            </p>
-          </div>
-
-          {/* 3. OpenAI API Key (Empty by default) */}
-          <div className="p-4 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-display font-bold text-xs text-[#0A0A0A]">
-                  <span className="w-2 h-2 rounded-full bg-[#10A37F]"></span>
-                  <span>OpenAI API Key</span>
-                </div>
-                <span className={`px-1.5 py-0.5 border border-[#0A0A0A] text-[9px] font-mono font-black ${
-                  openaiApiKey ? 'bg-[#B8FF5C] text-[#0A0A0A]' : 'bg-neutral-200 text-neutral-600'
-                }`}>
-                  {openaiApiKey ? 'CONFIGURED' : 'EMPTY / OPTIONAL'}
-                </span>
-              </div>
-              <div className="relative flex items-center">
-                <input
-                  type={showOpenaiKey ? 'text' : 'password'}
-                  value={openaiApiKey}
-                  onChange={(e) => setOpenaiApiKey(e.target.value)}
-                  placeholder="Empty (e.g. sk-proj-... Optional)"
-                  className="w-full bg-white border-2 border-[#0A0A0A] px-3 py-2 pr-16 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                />
-                <div className="absolute right-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowOpenaiKey(!showOpenaiKey)}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title={showOpenaiKey ? 'Hide key' : 'Show key'}
-                  >
-                    {showOpenaiKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => copyKeyToClipboard(openaiApiKey, 'openai')}
-                    className="p-1 text-neutral-600 hover:text-black hover:bg-neutral-100 cursor-pointer"
-                    title="Copy key"
-                  >
-                    {copiedKey === 'openai' ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p className="text-[11px] text-neutral-600 font-medium">
-              Empty by default. Add your OpenAI secret key for GPT-4o viral hooks, threads generation, and Whisper voice transcription.
-            </p>
-          </div>
+          )}
+          {currentUser && (
+            <button
+              onClick={handleLogout}
+              className="px-3 py-2.5 bg-white hover:bg-red-50 text-red-600 font-mono font-bold text-xs border-2 border-[#0A0A0A] flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log out</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 3. Connected Accounts Grid (All 8 Platforms) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-        {accounts.map((acc) => {
-          const cleanUser = acc.handle.replace(/^@/, '').replace(/^in\//, '');
-          const isInsta = acc.platform === 'Instagram';
+      {oauthBannerError && (
+        <div className="p-4 bg-amber-50 border-2 border-[#0A0A0A] flex items-start justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2 text-amber-950 font-medium">
+            <AlertCircle className="w-4 h-4 text-[#FF5B37] shrink-0 mt-0.5" />
+            <span>{oauthBannerError}</span>
+          </div>
+          <button onClick={() => setOauthBannerError('')} className="p-0.5 hover:bg-amber-100 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
-          return (
-            <div
-              key={acc.platform}
-              className={`card-brutal p-5 bg-white flex flex-col justify-between space-y-4 border-2 border-[#0A0A0A] shadow-brutal ${
-                isInsta ? 'ring-2 ring-[#FF5B37] ring-offset-2' : ''
-              }`}
+      {/* STEP 1: REAL WEBSITE SIGN UP / LOG IN CARD (when not logged in) */}
+      {!currentUser ? (
+        <div className="card-brutal p-6 sm:p-8 bg-white border-2 border-[#0A0A0A] shadow-brutal max-w-2xl mx-auto space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b-2 border-[#0A0A0A]">
+            <div>
+              <span className="px-2 py-0.5 bg-[#0A0A0A] text-[#B8FF5C] text-[10px] font-mono font-black uppercase">
+                STEP 1 · REAL DATABASE ACCOUNT
+              </span>
+              <h3 className="font-display text-2xl font-black text-[#0A0A0A] mt-1">
+                {authMode === 'signup' ? 'Create Your Account' : 'Log In to Your Account'}
+              </h3>
+            </div>
+            <div className="flex border-2 border-[#0A0A0A] bg-[#FFFDF8] p-1 gap-1 self-start">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('signup');
+                  setAuthError('');
+                }}
+                className={`px-3 py-1.5 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer ${
+                  authMode === 'signup' ? 'bg-[#FF5B37] text-white' : 'text-neutral-700'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Sign Up</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthError('');
+                }}
+                className={`px-3 py-1.5 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer ${
+                  authMode === 'login' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Log In</span>
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleWebsiteAuth} className="space-y-4">
+            {authMode === 'signup' && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
+                  Your Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your full name"
+                  className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
+                Email Address *
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
+                Password * {authMode === 'signup' && '(minimum 6 characters)'}
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+
+            {authError && (
+              <div className="p-3 bg-red-50 border-2 border-red-600 text-xs font-mono font-bold text-red-700">
+                {authError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="w-full py-3.5 bg-[#FF5B37] hover:bg-[#ff4921] text-white font-display font-black text-sm uppercase tracking-wide border-2 border-[#0A0A0A] shadow-brutal flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`px-2.5 py-0.5 border border-[#0A0A0A] text-xs font-black font-display uppercase ${acc.badge}`}>
-                      {acc.platform}
-                    </span>
-                    {isInsta && (
-                      <span className="px-1.5 py-0.5 bg-[#FFFDF8] border border-[#0A0A0A] text-[9px] font-mono font-bold text-[#FF5B37]">
-                        PRIMARY
+              {authLoading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>{authMode === 'signup' ? 'Creating Account...' : 'Verifying Credentials...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>{authMode === 'signup' ? 'Sign Up & Connect Social Accounts' : 'Log In & Connect Social Accounts'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="p-3 bg-[#FFFDF8] border border-neutral-300 text-[11px] text-neutral-600 flex items-start gap-2">
+            <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>
+              Passwords are salted and hashed with Node.js <code>scrypt</code> inside SQLite (<code>server/hiveposters.db</code>) with HttpOnly session cookies.
+            </span>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Truthful Banner */}
+          <div className="card-brutal p-4 bg-[#B8FF5C] border-2 border-[#0A0A0A] shadow-brutal flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5 font-bold text-[#0A0A0A]">
+              <ShieldCheck className="w-5 h-5 text-[#0A0A0A] shrink-0" />
+              <span>
+                100% Authentic Data Only · Connects via Official OAuth 2.0, Verified API Access Tokens, or Live YouTube Channel API (No Fake/Hash Numbers).
+              </span>
+            </div>
+            <span className="font-mono font-bold text-[11px] bg-white px-2.5 py-0.5 border border-[#0A0A0A] shadow-brutal-sm shrink-0">
+              SQLite + API Active
+            </span>
+          </div>
+
+          {/* 8 REAL SOCIAL PLATFORM CARDS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {PLATFORM_META.map((meta) => {
+              const connected = connectedAccounts.find((a) => a.platform === meta.id);
+              const prov = providers[meta.id];
+
+              return (
+                <div
+                  key={meta.id}
+                  className={`card-brutal p-5 bg-white flex flex-col justify-between space-y-4 border-2 border-[#0A0A0A] shadow-brutal ${
+                    connected ? 'ring-2 ring-[#B8FF5C] ring-offset-2' : ''
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`px-2.5 py-0.5 border border-[#0A0A0A] text-xs font-black font-display uppercase ${meta.badge}`}>
+                        {meta.name}
                       </span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase border border-[#0A0A0A] ${
+                          connected ? 'bg-[#B8FF5C] text-[#0A0A0A]' : 'bg-neutral-100 text-neutral-600'
+                        }`}
+                      >
+                        {connected ? 'LIVE SYNCED' : 'NOT CONNECTED'}
+                      </span>
+                    </div>
+
+                    {connected ? (
+                      <div className="p-3 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          {connected.avatarUrl ? (
+                            <img
+                              src={connected.avatarUrl}
+                              alt={connected.handle}
+                              className="w-8 h-8 rounded-full border border-[#0A0A0A] object-cover shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full border border-[#0A0A0A] bg-white flex items-center justify-center shrink-0">
+                              <PlatformIcon platformId={meta.id} className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-display font-black text-xs text-[#0A0A0A] truncate flex items-center gap-1">
+                              <span>@{connected.handle}</span>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#2F80ED] shrink-0" />
+                            </div>
+                            <div className="text-[10px] font-mono text-neutral-500 truncate">
+                              {connected.displayName}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="p-2 bg-white border border-[#0A0A0A] space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase">
+                              {meta.id === 'youtube' ? 'Subscribers:' : 'Followers:'}
+                            </span>
+                            <span className="font-display font-black text-xs text-[#0A0A0A] bg-[#B8FF5C] px-1.5 border border-[#0A0A0A]">
+                              {connected.followers}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600">
+                            <span>{connected.postsCount} Posts</span>
+                            <span>•</span>
+                            <span>{connected.recentPosts?.length || 0} Fetched</span>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => onAccountConnectedAndAnalyze(meta.id)}
+                          className="w-full py-1.5 px-2 bg-[#B8FF5C] hover:bg-[#a6f543] border-2 border-[#0A0A0A] text-[11px] font-display font-black text-[#0A0A0A] flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          <span>Analyze on Dashboard →</span>
+                        </button>
+
+                        {connected.accountUrl && (
+                          <a
+                            href={connected.accountUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="w-full py-1.5 px-2 bg-white hover:bg-neutral-100 border-2 border-[#0A0A0A] text-[11px] font-display font-bold text-[#0A0A0A] flex items-center justify-center gap-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 text-[#1877F2]" />
+                            <span>Open Real Profile ↗</span>
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-4 bg-[#FFFDF8] border-2 border-dashed border-neutral-300 space-y-2.5 text-center">
+                        <div className="w-10 h-10 mx-auto bg-white border-2 border-[#0A0A0A] flex items-center justify-center shadow-brutal-xs">
+                          <PlatformIcon platformId={meta.id} className="w-5 h-5" />
+                        </div>
+                        <div className="text-[10px] font-mono text-neutral-600">
+                          {prov?.oauthConfigured
+                            ? 'OAuth 2.0 Ready'
+                            : prov?.publicLookupSupported
+                            ? 'Live Public Channel + OAuth Ready'
+                            : `Requires OAuth Token or ${prov?.envKeys?.join(' + ') || 'App Keys'}`}
+                        </div>
+                        <button
+                          onClick={() => openConnectModal(meta.id)}
+                          className="w-full py-2 px-3 bg-[#FF5B37] hover:bg-[#ff4921] text-white border-2 border-[#0A0A0A] text-xs font-display font-black uppercase shadow-brutal-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>Connect Real {meta.name}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <span className={`px-2 py-0.5 text-[10px] font-mono font-bold uppercase border border-[#0A0A0A] ${
-                    acc.connected ? 'bg-[#B8FF5C] text-[#0A0A0A]' : 'bg-neutral-100 text-neutral-500'
-                  }`}>
-                    {acc.connected ? 'Connected' : 'Disconnected'}
-                  </span>
+
+                  {connected && (
+                    <div className="pt-3 border-t-2 border-[#0A0A0A]/10 flex items-center justify-between gap-2">
+                      <button
+                        onClick={() => handleRefresh(meta.id)}
+                        disabled={refreshingPlatform === meta.id}
+                        className="px-2.5 py-1 text-xs font-mono font-bold border border-[#0A0A0A] bg-white hover:bg-neutral-100 text-[#0A0A0A] flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${refreshingPlatform === meta.id ? 'animate-spin' : ''}`} />
+                        <span>Refresh</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDisconnect(meta.id)}
+                        className="px-2.5 py-1 text-xs font-mono font-bold border border-[#0A0A0A] bg-neutral-100 hover:bg-red-50 hover:text-red-600 text-neutral-700 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Disconnect</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
-
-                <div className="p-3 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="font-display font-black text-sm text-[#0A0A0A] flex items-center gap-1.5 truncate">
-                      <span className="truncate">{acc.handle}</span>
-                      {acc.connected && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#2F80ED] fill-[#2F80ED] text-white shrink-0" />
-                      )}
-                    </div>
-                    <button
-                      onClick={() => openConnectModal(acc.platform, acc.handle)}
-                      title="Edit handle and sync followers"
-                      className="px-1.5 py-0.5 hover:bg-neutral-200 border border-neutral-400 rounded text-neutral-800 cursor-pointer flex items-center gap-1 text-[10px] font-mono font-bold"
-                    >
-                      <Edit2 className="w-2.5 h-2.5" />
-                      <span>Edit ID</span>
-                    </button>
-                  </div>
-
-                  {/* Followers & Full Account Metrics */}
-                  <div className="p-2 bg-white border border-[#0A0A0A] space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono font-bold text-neutral-500 uppercase">Followers:</span>
-                      <span className="font-display font-black text-xs text-[#0A0A0A] bg-[#B8FF5C] px-1.5 py-0.2 border border-[#0A0A0A]">
-                        {acc.followers}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[10px] font-mono text-neutral-600">
-                      <span>{acc.following || '380'} Following</span>
-                      <span>•</span>
-                      <span>{acc.posts || '192'} Posts</span>
-                      <span>•</span>
-                      <span className="text-emerald-700 font-bold">{acc.engagement || '5.8%'} Eng</span>
-                    </div>
-                  </div>
-
-                  {/* Direct Open Account Button (Instantly opens her real social profile) */}
-                  <div className="pt-0.5">
-                    <button
-                      onClick={() => openExternalProfile(acc.urlPrefix, acc.handle)}
-                      className="w-full py-1.5 px-2 bg-white hover:bg-neutral-100 border-2 border-[#0A0A0A] text-[11px] font-display font-black text-[#0A0A0A] flex items-center justify-center gap-1.5 shadow-brutal-xs hover:translate-x-0.5 hover:translate-y-0.5 transition-all cursor-pointer"
-                      title={`Open live profile: ${acc.urlPrefix}${cleanUser}`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-[#1877F2] shrink-0" />
-                      <span className="truncate">Open {acc.platform} Account ↗</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t-2 border-[#0A0A0A]/10 flex items-center justify-between gap-2">
-                <button
-                  onClick={() => openConnectModal(acc.platform, acc.handle)}
-                  className="px-2.5 py-1 text-xs font-mono font-bold border border-[#0A0A0A] bg-white hover:bg-neutral-100 text-[#0A0A0A] cursor-pointer"
-                >
-                  Edit / Link ID
-                </button>
-
-                <button
-                  onClick={() => toggleConnection(acc.platform)}
-                  className={`px-3 py-1 text-xs font-display font-bold border border-[#0A0A0A] transition-all cursor-pointer ${
-                    acc.connected
-                      ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
-                      : 'bg-[#FF5B37] text-white hover:bg-[#ff4921]'
-                  }`}
-                >
-                  {acc.connected ? 'Disconnect' : 'Connect'}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 4. Complete Step-by-Step Guide: Interactive 8 Platforms Connection Guide */}
-      <div className="card-brutal p-6 bg-white border-2 border-[#0A0A0A] shadow-brutal space-y-6">
-        {/* Header with Title and Platform Tabs */}
-        <div className="space-y-4 pb-4 border-b-2 border-[#0A0A0A]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 border-2 border-[#0A0A0A] shadow-brutal-sm flex items-center justify-center bg-[#FFFDF8]">
-                <PlatformIcon platform={activeGuidePlatform} className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-display font-bold text-xl text-[#0A0A0A]">
-                  How to Connect Your {activeGuidePlatform} Account (2 Methods)
-                </h3>
-                <p className="text-xs text-neutral-600 font-medium">
-                  {currentGuide.subtitle}
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => openConnectModal(activeGuidePlatform, accounts.find(a => a.platform === activeGuidePlatform)?.handle || `@my_${activeGuidePlatform.toLowerCase().replace(/[^a-z0-9]/g, '')}`)}
-              className="px-4 py-2 bg-[#FF5B37] hover:bg-[#ff4921] text-white font-display font-bold text-xs uppercase tracking-wider border-2 border-[#0A0A0A] shadow-brutal flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
-            >
-              <span>Connect {activeGuidePlatform} Now</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* 8 Platform Switcher Tabs */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[11px] font-mono font-black uppercase text-neutral-500 mr-1">Select Platform:</span>
-            {PLATFORMS_LIST.map((plat) => {
-              const isSelected = activeGuidePlatform === plat;
-              return (
-                <button
-                  key={plat}
-                  onClick={() => setActiveGuidePlatform(plat)}
-                  className={`px-3 py-1.5 border-2 border-[#0A0A0A] text-xs font-display font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-[#0A0A0A] text-white shadow-brutal translate-x-0.5 translate-y-0.5'
-                      : 'bg-[#FFFDF8] hover:bg-neutral-100 text-[#0A0A0A] shadow-brutal-sm'
-                  }`}
-                >
-                  <PlatformIcon platform={plat} className="w-3.5 h-3.5" />
-                  <span>{plat}</span>
-                </button>
               );
             })}
           </div>
-        </div>
 
-        {/* 2 Methods Grid (Matches Image 2 styling with Method 1 & Method 2) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-1">
-          {/* Method 1: Instant Profile Linking */}
-          <div className="p-5 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-3 shadow-brutal-sm">
-            <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 bg-[#B8FF5C] border border-[#0A0A0A] text-[10px] font-mono font-black uppercase text-[#0A0A0A]">
-                {currentGuide.method1.badge}
+          {/* Developer .env OAuth Readiness Matrix */}
+          <div className="card-brutal p-6 bg-white border-2 border-[#0A0A0A] shadow-brutal space-y-4">
+            <div className="pb-3 border-b-2 border-[#0A0A0A]">
+              <span className="px-2 py-0.5 bg-[#0A0A0A] text-white text-[10px] font-mono font-black uppercase">
+                DEVELOPER SETUP · REAL OAUTH CALLBACKS &amp; .ENV KEYS
               </span>
-              <span className="text-[10px] font-mono font-bold text-emerald-700">
-                {currentGuide.method1.tag}
-              </span>
+              <h3 className="font-display text-lg font-black text-[#0A0A0A] mt-1.5">
+                How Official Login Works for Every Network
+              </h3>
+              <p className="text-xs text-neutral-600">
+                Add your developer App ID &amp; Secret keys inside your local <code>.env</code> file to enable 1-click OAuth login for your clients, or connect immediately using an official Graph/OAuth Access Token.
+              </p>
             </div>
-            <h4 className="font-display font-bold text-base text-[#0A0A0A]">
-              {currentGuide.method1.title}
-            </h4>
-            <p className="text-xs text-neutral-600 leading-relaxed font-medium">
-              {currentGuide.method1.desc}
-            </p>
-            <ol className="text-xs text-neutral-700 space-y-2 list-decimal list-inside font-medium pt-2 border-t border-[#0A0A0A]/10">
-              {currentGuide.method1.steps.map((st, i) => (
-                <li key={i} className="leading-relaxed">
-                  {st}
-                </li>
-              ))}
-            </ol>
-          </div>
 
-          {/* Method 2: Official API & OAuth Automation */}
-          <div className="p-5 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-3 shadow-brutal-sm">
-            <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 bg-[#4D9FFF] text-white border border-[#0A0A0A] text-[10px] font-mono font-black uppercase">
-                {currentGuide.method2.badge}
-              </span>
-              <span className="text-[10px] font-mono font-bold text-blue-700">
-                {currentGuide.method2.tag}
-              </span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
+              {PLATFORM_META.map((m) => {
+                const p = providers[m.id];
+                return (
+                  <div key={m.id} className="p-3 bg-[#FFFDF8] border border-[#0A0A0A] space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#0A0A0A] flex items-center gap-1.5">
+                        <PlatformIcon platformId={m.id} className="w-3.5 h-3.5" />
+                        <span>{m.name}</span>
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 text-[9px] font-black border border-[#0A0A0A] ${
+                          p?.oauthConfigured
+                            ? 'bg-[#B8FF5C] text-[#0A0A0A]'
+                            : p?.publicLookupSupported
+                            ? 'bg-sky-100 text-sky-900'
+                            : 'bg-neutral-200 text-neutral-700'
+                        }`}
+                      >
+                        {p?.oauthConfigured
+                          ? 'OAUTH CONFIGURED'
+                          : p?.publicLookupSupported
+                          ? 'PUBLIC + OAUTH'
+                          : 'NEEDS .ENV KEYS'}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-neutral-600">
+                      Env: <code>{p?.envKeys?.join(', ') || '—'}</code>
+                    </div>
+                    <div className="text-[10px] text-neutral-500 break-all">
+                      Redirect URI: <code>{p?.redirectUri || `http://localhost:5173/api/oauth/${m.id}/callback`}</code>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <h4 className="font-display font-bold text-base text-[#0A0A0A]">
-              {currentGuide.method2.title}
-            </h4>
-            <p className="text-xs text-neutral-600 leading-relaxed font-medium">
-              {currentGuide.method2.desc}
-            </p>
-            <ol className="text-xs text-neutral-700 space-y-2 list-decimal list-inside font-medium pt-2 border-t border-[#0A0A0A]/10">
-              {currentGuide.method2.steps.map((st, i) => (
-                <li key={i} className="leading-relaxed">
-                  {st}
-                </li>
-              ))}
-            </ol>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
-      {/* 5. Connect Modal Dialog */}
-      {editingPlatform && (
+      {/* Connect Real Account Modal */}
+      {connectModalPlatform && activeMeta && (
         <div className="fixed inset-0 z-50 bg-[#0A0A0A]/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="card-brutal bg-white p-6 w-full max-w-md border-3 border-[#0A0A0A] shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="card-brutal bg-white p-6 w-full max-w-lg border-2 border-[#0A0A0A] shadow-2xl space-y-5">
             <div className="flex items-center justify-between pb-3 border-b-2 border-[#0A0A0A]">
               <div className="flex items-center gap-2">
-                <PlatformIcon platform={editingPlatform} className="w-5 h-5" />
+                <PlatformIcon platformId={activeMeta.id} className="w-5 h-5" />
                 <h3 className="font-display font-bold text-lg text-[#0A0A0A]">
-                  Connect {editingPlatform}
+                  Connect Real {activeMeta.name} Account
                 </h3>
               </div>
               <button
-                onClick={() => setEditingPlatform(null)}
+                onClick={() => setConnectModalPlatform(null)}
                 className="p-1 hover:bg-neutral-100 border border-[#0A0A0A] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {authSuccess ? (
-              <div className="p-4 bg-[#B8FF5C] border-2 border-[#0A0A0A] text-center space-y-2">
-                <CheckCircle2 className="w-8 h-8 mx-auto text-[#0A0A0A]" />
-                <div className="font-display font-bold text-sm text-[#0A0A0A]">
-                  Account Successfully Connected & Synced!
-                </div>
-                <div className="text-xs text-neutral-800 font-mono">
-                  Linked to @{inputHandle.replace(/^@/, '')} • {inputFollowers} Followers
-                </div>
+            {/* Method selector */}
+            <div className="flex flex-wrap gap-1.5 border-2 border-[#0A0A0A] bg-[#FFFDF8] p-1">
+              {activeMeta.id === 'youtube' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConnectMethod('public');
+                    setConnectError('');
+                  }}
+                  className={`flex-1 py-1.5 px-2 text-xs font-display font-bold cursor-pointer ${
+                    connectMethod === 'public' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
+                  }`}
+                >
+                  Live Channel @handle
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setConnectMethod('token');
+                  setConnectError('');
+                }}
+                className={`flex-1 py-1.5 px-2 text-xs font-display font-bold cursor-pointer ${
+                  connectMethod === 'token' ? 'bg-[#FF5B37] text-white' : 'text-neutral-700'
+                }`}
+              >
+                Official API Access Token
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConnectMethod('oauth');
+                  setConnectError('');
+                }}
+                className={`flex-1 py-1.5 px-2 text-xs font-display font-bold cursor-pointer ${
+                  connectMethod === 'oauth' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
+                }`}
+              >
+                Official OAuth 2.0
+              </button>
+            </div>
+
+            {connectMethod === 'oauth' ? (
+              <div className="space-y-4">
+                {activeProvider?.oauthConfigured ? (
+                  <div className="p-4 bg-[#B8FF5C]/40 border-2 border-[#0A0A0A] space-y-3">
+                    <div className="flex items-center gap-2 font-display font-bold text-sm text-[#0A0A0A]">
+                      <Check className="w-4 h-4 text-emerald-700" />
+                      <span>{activeMeta.name} OAuth 2.0 is ready!</span>
+                    </div>
+                    <p className="text-xs text-neutral-700">
+                      Click below to sign in directly on {activeMeta.name} and authorize real followers, profile &amp; posts sync.
+                    </p>
+                    <a
+                      href={`/api/oauth/${activeMeta.id}/start`}
+                      className="w-full py-3 bg-[#0A0A0A] hover:bg-[#FF5B37] text-white font-display font-black text-xs uppercase tracking-wider border-2 border-[#0A0A0A] shadow-brutal flex items-center justify-center gap-2"
+                    >
+                      <span>Continue with {activeMeta.name} OAuth</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="p-4 bg-amber-50 border-2 border-[#0A0A0A] space-y-2 text-xs">
+                    <div className="font-display font-bold text-amber-950">
+                      OAuth App Keys Required in <code>.env</code>
+                    </div>
+                    <p className="text-neutral-700">
+                      To enable 1-click "{activeMeta.name} OAuth Login" for any user, add these keys from {activeProvider?.docsHint || activeMeta.name} to your <code>.env</code> file:
+                    </p>
+                    <div className="p-2 bg-white border border-[#0A0A0A] font-mono text-[11px]">
+                      {activeProvider?.envKeys?.map((k) => (
+                        <div key={k}>{k}=your_secret_value</div>
+                      ))}
+                    </div>
+                    <p className="text-neutral-600">
+                      Or switch to <strong>Official API Access Token</strong> tab right above to connect immediately using a real {activeMeta.name} access token!
+                    </p>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="space-y-4">
-                {/* Handle Input & Test Link */}
-                <div className="space-y-2">
-                  <label className="text-[11px] font-bold uppercase font-mono text-neutral-700 block">
-                    Your {editingPlatform} Username / User ID:
-                  </label>
-                  <div className="flex items-center">
-                    <span className="px-3 py-2 bg-neutral-100 border-2 border-r-0 border-[#0A0A0A] text-xs font-mono font-bold text-neutral-600">
-                      @
-                    </span>
-                    <input
-                      type="text"
-                      value={inputHandle}
-                      onChange={(e) => setInputHandle(e.target.value)}
-                      placeholder="your_handle"
-                      className="flex-1 bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                    />
-                  </div>
-                  
-                  {/* Action Buttons: Meta API Auto-Sync + Test Open Account */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleAutoSyncViaMetaApi}
-                      disabled={isAuthorizing || !inputHandle.trim()}
-                      className="px-2.5 py-1.5 bg-[#B8FF5C] hover:bg-[#a6f742] border-2 border-[#0A0A0A] text-xs font-mono font-bold text-[#0A0A0A] flex items-center gap-1.5 shadow-brutal-xs cursor-pointer transition-all"
-                    >
-                      <Zap className="w-3.5 h-3.5 fill-black text-black" />
-                      <span>Sync via Meta API</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openExternalProfile(accounts.find(a => a.platform === editingPlatform)?.urlPrefix || 'https://instagram.com/', inputHandle)}
-                      disabled={!inputHandle.trim()}
-                      className="px-2.5 py-1.5 bg-white hover:bg-neutral-100 border-2 border-[#0A0A0A] text-xs font-mono font-bold text-[#1877F2] flex items-center gap-1.5 shadow-brutal-xs cursor-pointer transition-all"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Test & Open Live Account ↗</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Account Metrics (Followers, Following, Posts, Engagement) */}
-                <div className="p-3 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-2.5">
-                  <div className="text-[10px] font-mono font-black uppercase text-neutral-600 flex items-center justify-between">
-                    <span>Account Profile & Live Metrics:</span>
-                    <span className="text-emerald-600 font-bold">Meta Graph API Synced</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-mono font-bold text-neutral-600 uppercase block">Followers:</label>
+              <form onSubmit={handleConnectSubmit} className="space-y-4">
+                {connectMethod === 'public' ? (
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
+                      YouTube Channel Handle *
+                    </label>
+                    <div className="flex items-center">
+                      <span className="px-3 py-2 bg-neutral-100 border-2 border-r-0 border-[#0A0A0A] text-xs font-mono font-bold">
+                        @
+                      </span>
                       <input
                         type="text"
-                        value={inputFollowers}
-                        onChange={(e) => setInputFollowers(e.target.value)}
-                        placeholder="e.g. 48.5K"
-                        className="w-full bg-white border border-[#0A0A0A] px-2 py-1 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
+                        required
+                        value={handleInput}
+                        onChange={(e) => setHandleInput(e.target.value)}
+                        placeholder="e.g. mrbeast, GoogleDevelopers, yourchannel"
+                        className="flex-1 bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2 text-xs font-mono font-bold focus:outline-none"
                       />
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-mono font-bold text-neutral-600 uppercase block">Following:</label>
-                      <input
-                        type="text"
-                        value={inputFollowing}
-                        onChange={(e) => setInputFollowing(e.target.value)}
-                        placeholder="e.g. 380"
-                        className="w-full bg-white border border-[#0A0A0A] px-2 py-1 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-mono font-bold text-neutral-600 uppercase block">Posts:</label>
-                      <input
-                        type="text"
-                        value={inputPosts}
-                        onChange={(e) => setInputPosts(e.target.value)}
-                        placeholder="e.g. 192"
-                        className="w-full bg-white border border-[#0A0A0A] px-2 py-1 text-xs font-mono font-bold text-[#0A0A0A] focus:outline-none"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-mono font-bold text-neutral-600 uppercase block">Engagement:</label>
-                      <input
-                        type="text"
-                        value={inputEngagement}
-                        onChange={(e) => setInputEngagement(e.target.value)}
-                        placeholder="e.g. 5.8%"
-                        className="w-full bg-white border border-[#0A0A0A] px-2 py-1 text-xs font-mono font-bold text-emerald-700 focus:outline-none"
-                      />
-                    </div>
+                    <p className="text-[11px] text-neutral-600">
+                      Fetches live subscriber count, video count, avatar, and latest uploads directly from YouTube.
+                    </p>
                   </div>
-
-                  {/* Bio Field */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-mono font-bold text-neutral-600 uppercase block">Bio / Headline:</label>
+                ) : (
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
+                      {activeMeta.tokenHint} *
+                    </label>
                     <textarea
-                      rows={2}
-                      value={inputBio}
-                      onChange={(e) => setInputBio(e.target.value)}
-                      placeholder="Account bio or description..."
-                      className="w-full bg-white border border-[#0A0A0A] p-2 text-xs font-medium text-[#0A0A0A] focus:outline-none"
+                      rows={3}
+                      required
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder={`Paste your real ${activeMeta.name} OAuth / Graph Access Token here...`}
+                      className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] p-2.5 text-xs font-mono focus:outline-none"
                     />
+                    <p className="text-[11px] text-neutral-600">
+                      Our backend calls the official {activeMeta.name} API directly to verify this token and fetch your authentic followers, posts, and bio.
+                    </p>
                   </div>
-                </div>
+                )}
 
-                {/* Account Category */}
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase font-mono text-neutral-700 block">
-                    Account Category:
-                  </label>
-                  <select
-                    value={accountTypeChoice}
-                    onChange={(e) => setAccountTypeChoice(e.target.value)}
-                    className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] p-2 text-xs font-bold text-[#0A0A0A] focus:outline-none"
-                  >
-                    <option value="Creator">Creator Account (Recommended for Reels & Music)</option>
-                    <option value="Business">Business Account (Analytics & Ads)</option>
-                    <option value="Personal">Personal Profile</option>
-                  </select>
-                </div>
-
-                <div className="p-3 bg-neutral-50 border border-neutral-300 rounded text-[11px] text-neutral-600 flex items-start gap-2">
-                  <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span>
-                    Your handle and metrics are saved locally and synced with the Dashboard Social Account Analyzer and Mobile Simulator.
-                  </span>
-                </div>
+                {connectError && (
+                  <div className="p-3 bg-red-50 border-2 border-red-600 text-xs font-mono font-bold text-red-700">
+                    {connectError}
+                  </div>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
-                    onClick={() => setEditingPlatform(null)}
-                    className="px-4 py-2 border-2 border-[#0A0A0A] bg-white text-xs font-bold text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+                    type="button"
+                    onClick={() => setConnectModalPlatform(null)}
+                    className="px-4 py-2 border-2 border-[#0A0A0A] bg-white text-xs font-bold cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
-                    onClick={handleSaveConnection}
-                    disabled={isAuthorizing || !inputHandle.trim()}
-                    className="px-5 py-2 border-2 border-[#0A0A0A] bg-[#FF5B37] text-white text-xs font-display font-bold shadow-brutal hover:bg-[#ff4921] transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                    type="submit"
+                    disabled={connectLoading}
+                    className="px-5 py-2 border-2 border-[#0A0A0A] bg-[#FF5B37] text-white text-xs font-display font-bold shadow-brutal hover:bg-[#ff4921] cursor-pointer flex items-center gap-1.5 disabled:opacity-60"
                   >
-                    {isAuthorizing ? (
+                    {connectLoading ? (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Syncing via API...</span>
+                        <span>Fetching Real Data...</span>
                       </>
                     ) : (
                       <>
-                        <span>Save & Link Profile</span>
+                        <span>Verify, Analyze &amp; Open Dashboard</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}
                   </button>
                 </div>
-              </div>
+              </form>
             )}
           </div>
         </div>
