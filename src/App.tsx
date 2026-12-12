@@ -86,6 +86,7 @@ export function App() {
         }
       }
       clearAuthParamsFromUrl();
+      apiClient.syncSupabaseSessionCookie().catch(() => {});
     };
 
     // 1. Register auth state listener FIRST (handles INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED)

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getSavedOAuthApp } from './db.mjs';
 
 export const PLATFORMS = [
   'instagram',
@@ -10,6 +11,44 @@ export const PLATFORMS = [
   'linkedin',
   'pinterest',
 ];
+
+const ENV_CRED_MAP = {
+  instagram: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'],
+  facebook: ['META_APP_ID', 'META_APP_SECRET'],
+  threads: ['THREADS_APP_ID', 'THREADS_APP_SECRET'],
+  youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
+  tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
+  twitter: ['X_CLIENT_ID', 'X_CLIENT_SECRET'],
+  linkedin: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
+  pinterest: ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET'],
+};
+
+export function getOAuthCredentials(platform) {
+  const saved = getSavedOAuthApp(platform);
+  if (saved?.clientId && saved?.clientSecret) {
+    return {
+      clientId: saved.clientId,
+      clientSecret: saved.clientSecret,
+      instagramLogin: platform === 'instagram',
+    };
+  }
+  const [idKey, secretKey] = ENV_CRED_MAP[platform] || [];
+  if (idKey && secretKey && process.env[idKey] && process.env[secretKey]) {
+    return {
+      clientId: process.env[idKey].trim(),
+      clientSecret: process.env[secretKey].trim(),
+      instagramLogin: platform === 'instagram',
+    };
+  }
+  if ((platform === 'instagram' || platform === 'threads') && process.env.META_APP_ID && process.env.META_APP_SECRET) {
+    return {
+      clientId: process.env.META_APP_ID.trim(),
+      clientSecret: process.env.META_APP_SECRET.trim(),
+      instagramLogin: false,
+    };
+  }
+  return null;
+}
 
 export function formatCount(val) {
   if (val === undefined || val === null || val === '') return '0';
@@ -34,15 +73,15 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     instagram: {
       id: 'instagram',
       label: 'Instagram',
-      oauthConfigured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
-      envKeys: ['META_APP_ID', 'META_APP_SECRET'],
+      oauthConfigured: Boolean(getOAuthCredentials('instagram')),
+      envKeys: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'],
       redirectUri: `${origin}/api/oauth/instagram/callback`,
-      docsHint: 'Meta Developer App (Instagram Graph API / Instagram Login)',
+      docsHint: 'Meta Developer App (Instagram API with Instagram Login)',
     },
     facebook: {
       id: 'facebook',
       label: 'Facebook',
-      oauthConfigured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('facebook')),
       envKeys: ['META_APP_ID', 'META_APP_SECRET'],
       redirectUri: `${origin}/api/oauth/facebook/callback`,
       docsHint: 'Meta Developer App (Facebook Login + Pages API)',
@@ -50,10 +89,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     threads: {
       id: 'threads',
       label: 'Threads',
-      oauthConfigured: Boolean(
-        (process.env.THREADS_APP_ID || process.env.META_APP_ID) &&
-        (process.env.THREADS_APP_SECRET || process.env.META_APP_SECRET)
-      ),
+      oauthConfigured: Boolean(getOAuthCredentials('threads')),
       envKeys: ['META_APP_ID', 'META_APP_SECRET'],
       redirectUri: `${origin}/api/oauth/threads/callback`,
       docsHint: 'Meta Developer App (Threads API)',
@@ -61,7 +97,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     youtube: {
       id: 'youtube',
       label: 'YouTube',
-      oauthConfigured: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('youtube')),
       publicLookupSupported: true,
       envKeys: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'YOUTUBE_API_KEY'],
       redirectUri: `${origin}/api/oauth/youtube/callback`,
@@ -70,7 +106,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     tiktok: {
       id: 'tiktok',
       label: 'TikTok',
-      oauthConfigured: Boolean(process.env.TIKTOK_CLIENT_KEY && process.env.TIKTOK_CLIENT_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('tiktok')),
       envKeys: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
       redirectUri: `${origin}/api/oauth/tiktok/callback`,
       docsHint: 'TikTok for Developers (Login Kit + Display API)',
@@ -78,7 +114,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     twitter: {
       id: 'twitter',
       label: 'Twitter / X',
-      oauthConfigured: Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('twitter')),
       envKeys: ['X_CLIENT_ID', 'X_CLIENT_SECRET'],
       redirectUri: `${origin}/api/oauth/twitter/callback`,
       docsHint: 'X Developer Portal (OAuth 2.0 PKCE)',
@@ -86,7 +122,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     linkedin: {
       id: 'linkedin',
       label: 'LinkedIn',
-      oauthConfigured: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('linkedin')),
       envKeys: ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'],
       redirectUri: `${origin}/api/oauth/linkedin/callback`,
       docsHint: 'LinkedIn Developer Portal (Sign In + Member/Org API)',
@@ -94,7 +130,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
     pinterest: {
       id: 'pinterest',
       label: 'Pinterest',
-      oauthConfigured: Boolean(process.env.PINTEREST_APP_ID && process.env.PINTEREST_APP_SECRET),
+      oauthConfigured: Boolean(getOAuthCredentials('pinterest')),
       envKeys: ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET'],
       redirectUri: `${origin}/api/oauth/pinterest/callback`,
       docsHint: 'Pinterest Developers (v5 OAuth API)',
@@ -104,7 +140,8 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
 
 export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
   const cfg = getProviderConfigs(origin)[platform];
-  if (!cfg || !cfg.oauthConfigured) {
+  const creds = getOAuthCredentials(platform);
+  if (!cfg || !creds) {
     throw new Error(
       `${cfg?.label || platform} OAuth is not configured yet. Add ${cfg?.envKeys?.join(' & ')} to .env and restart the server.`
     );
@@ -117,8 +154,20 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
 
   switch (platform) {
     case 'instagram': {
+      if (creds.instagramLogin) {
+        const p = new URLSearchParams({
+          enable_fb_login: '0',
+          force_authentication: '1',
+          client_id: creds.clientId,
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          scope: 'instagram_business_basic,instagram_business_manage_insights',
+          state,
+        });
+        return `https://www.instagram.com/oauth/authorize?${p}`;
+      }
       const p = new URLSearchParams({
-        client_id: process.env.META_APP_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         state,
         scope: 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights',
@@ -128,7 +177,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     }
     case 'facebook': {
       const p = new URLSearchParams({
-        client_id: process.env.META_APP_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         state,
         scope: 'public_profile,pages_show_list,pages_read_engagement',
@@ -138,7 +187,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     }
     case 'threads': {
       const p = new URLSearchParams({
-        client_id: process.env.THREADS_APP_ID || process.env.META_APP_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         state,
         scope: 'threads_basic,threads_manage_insights',
@@ -148,7 +197,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     }
     case 'youtube': {
       const p = new URLSearchParams({
-        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'https://www.googleapis.com/auth/youtube.readonly',
@@ -160,7 +209,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     }
     case 'tiktok': {
       const p = new URLSearchParams({
-        client_key: process.env.TIKTOK_CLIENT_KEY,
+        client_key: creds.clientId,
         redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'user.info.basic,user.info.stats,video.list',
@@ -171,7 +220,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     case 'twitter': {
       const p = new URLSearchParams({
         response_type: 'code',
-        client_id: process.env.X_CLIENT_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         scope: 'tweet.read users.read offline.access',
         state,
@@ -183,7 +232,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     case 'linkedin': {
       const p = new URLSearchParams({
         response_type: 'code',
-        client_id: process.env.LINKEDIN_CLIENT_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         state,
         scope: 'openid profile email',
@@ -192,7 +241,7 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
     }
     case 'pinterest': {
       const p = new URLSearchParams({
-        client_id: process.env.PINTEREST_APP_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         response_type: 'code',
         scope: 'user_accounts:read,pins:read,boards:read',
@@ -207,13 +256,41 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
 
 export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
   const redirectUri = getProviderConfigs(origin)[platform].redirectUri;
+  const creds = getOAuthCredentials(platform);
+  if (!creds) throw new Error(`${platform} OAuth credentials are not configured.`);
 
   switch (platform) {
-    case 'instagram':
+    case 'instagram': {
+      if (creds.instagramLogin) {
+        const body = new URLSearchParams({
+          client_id: creds.clientId,
+          client_secret: creds.clientSecret,
+          grant_type: 'authorization_code',
+          redirect_uri: redirectUri,
+          code,
+        });
+        const r = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body });
+        const d = await r.json();
+        if (!r.ok || d.error_message || d.error) {
+          throw new Error(d.error_message || d.error?.message || 'Instagram OAuth token exchange failed');
+        }
+        return d.access_token;
+      }
+      const p = new URLSearchParams({
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
+        redirect_uri: redirectUri,
+        code,
+      });
+      const r = await fetch(`https://graph.facebook.com/v21.0/oauth/access_token?${p}`);
+      const d = await r.json();
+      if (!r.ok || d.error) throw new Error(d.error?.message || 'Meta OAuth token exchange failed');
+      return d.access_token;
+    }
     case 'facebook': {
       const p = new URLSearchParams({
-        client_id: process.env.META_APP_ID,
-        client_secret: process.env.META_APP_SECRET,
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
         redirect_uri: redirectUri,
         code,
       });
@@ -224,8 +301,8 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
     }
     case 'threads': {
       const body = new URLSearchParams({
-        client_id: process.env.THREADS_APP_ID || process.env.META_APP_ID,
-        client_secret: process.env.THREADS_APP_SECRET || process.env.META_APP_SECRET,
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
         grant_type: 'authorization_code',
         redirect_uri: redirectUri,
         code,
@@ -237,8 +314,8 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
     }
     case 'youtube': {
       const body = new URLSearchParams({
-        client_id: process.env.GOOGLE_CLIENT_ID,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
         redirect_uri: redirectUri,
         grant_type: 'authorization_code',
         code,
@@ -250,8 +327,8 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
     }
     case 'tiktok': {
       const body = new URLSearchParams({
-        client_key: process.env.TIKTOK_CLIENT_KEY,
-        client_secret: process.env.TIKTOK_CLIENT_SECRET,
+        client_key: creds.clientId,
+        client_secret: creds.clientSecret,
         code,
         grant_type: 'authorization_code',
         redirect_uri: redirectUri,
@@ -262,17 +339,17 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       return d.access_token;
     }
     case 'twitter': {
-      const creds = Buffer.from(`${process.env.X_CLIENT_ID}:${process.env.X_CLIENT_SECRET}`).toString('base64');
+      const basic = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64');
       const body = new URLSearchParams({
         code,
         grant_type: 'authorization_code',
-        client_id: process.env.X_CLIENT_ID,
+        client_id: creds.clientId,
         redirect_uri: redirectUri,
         code_verifier: codeVerifier,
       });
       const r = await fetch('https://api.twitter.com/2/oauth2/token', {
         method: 'POST',
-        headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
       const d = await r.json();
@@ -283,8 +360,8 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       const body = new URLSearchParams({
         grant_type: 'authorization_code',
         code,
-        client_id: process.env.LINKEDIN_CLIENT_ID,
-        client_secret: process.env.LINKEDIN_CLIENT_SECRET,
+        client_id: creds.clientId,
+        client_secret: creds.clientSecret,
         redirect_uri: redirectUri,
       });
       const r = await fetch('https://www.linkedin.com/oauth/v2/accessToken', { method: 'POST', body });
@@ -293,7 +370,7 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       return d.access_token;
     }
     case 'pinterest': {
-      const creds = Buffer.from(`${process.env.PINTEREST_APP_ID}:${process.env.PINTEREST_APP_SECRET}`).toString('base64');
+      const basic = Buffer.from(`${creds.clientId}:${creds.clientSecret}`).toString('base64');
       const body = new URLSearchParams({
         grant_type: 'authorization_code',
         code,
@@ -301,7 +378,7 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       });
       const r = await fetch('https://api.pinterest.com/v5/oauth/token', {
         method: 'POST',
-        headers: { Authorization: `Basic ${creds}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
       });
       const d = await r.json();

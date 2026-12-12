@@ -11,7 +11,6 @@ import {
   AlertCircle,
   Trash2,
   LogOut,
-  Check,
   Sparkles,
 } from 'lucide-react';
 import {
@@ -109,11 +108,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Modal state for connecting one of the 8 real social accounts
   const [connectModalPlatform, setConnectModalPlatform] = useState<string | null>(null);
-  const [connectMethod, setConnectMethod] = useState<'oauth' | 'token' | 'public'>('token');
+  const [connectMethod, setConnectMethod] = useState<'oauth' | 'token' | 'public'>('oauth');
   const [tokenInput, setTokenInput] = useState('');
   const [handleInput, setHandleInput] = useState('');
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState('');
+  const [oauthLaunchLoading, setOauthLaunchLoading] = useState(false);
+  const [showAppSetup, setShowAppSetup] = useState(false);
+  const [appIdInput, setAppIdInput] = useState('');
+  const [appSecretInput, setAppSecretInput] = useState('');
+  const [appSaveLoading, setAppSaveLoading] = useState(false);
+  const [appSaveMsg, setAppSaveMsg] = useState('');
   const [refreshingPlatform, setRefreshingPlatform] = useState<string | null>(null);
 
   useEffect(() => {
@@ -133,17 +138,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const openConnectModal = (platformId: string) => {
-    const prov = providers[platformId];
     setConnectModalPlatform(platformId);
     setConnectError('');
     setTokenInput('');
     setHandleInput('');
-    if (platformId === 'youtube') {
-      setConnectMethod('public');
-    } else if (prov?.oauthConfigured) {
-      setConnectMethod('oauth');
-    } else {
-      setConnectMethod('token');
+    setShowAppSetup(false);
+    setAppIdInput('');
+    setAppSecretInput('');
+    setAppSaveMsg('');
+    setOauthLaunchLoading(false);
+    setConnectMethod('oauth');
+  };
+
+  const handleAgreeAndContinue = async () => {
+    if (!connectModalPlatform) return;
+    setConnectError('');
+    const prov = providers[connectModalPlatform];
+    if (!prov?.oauthConfigured) {
+      setShowAppSetup(true);
+      setConnectError(
+        `To show the official ${PLATFORM_META.find((p) => p.id === connectModalPlatform)?.name || connectModalPlatform} login & "Allow Hiveposters" permission screen (Steps 2 & 3), enter your App Client ID & Secret below once—or switch to the Official Access Token / Live @handle tab above.`
+      );
+      return;
+    }
+    setOauthLaunchLoading(true);
+    try {
+      await apiClient.syncSupabaseSessionCookie();
+    } catch {
+      // continue to OAuth start
+    }
+    window.location.href = `/api/oauth/${connectModalPlatform}/start`;
+  };
+
+  const handleSaveOAuthApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connectModalPlatform) return;
+    setConnectError('');
+    setAppSaveMsg('');
+    setAppSaveLoading(true);
+    try {
+      const res = await apiClient.configureOAuthProvider(
+        connectModalPlatform,
+        appIdInput,
+        appSecretInput
+      );
+      setProviders(res.providers);
+      setShowAppSetup(false);
+      setAppSaveMsg('OAuth app keys saved! Click "Agree and continue" to log in.');
+    } catch (err: any) {
+      setConnectError(err?.message || 'Could not save OAuth app credentials.');
+    } finally {
+      setAppSaveLoading(false);
     }
   };
 
@@ -528,8 +573,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            {/* Method selector */}
+            {/* Method selector: Primary OAuth Consent Flow + Advanced Alternatives */}
             <div className="flex flex-wrap gap-1.5 border-2 border-[#0A0A0A] bg-[#FFFDF8] p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setConnectMethod('oauth');
+                  setConnectError('');
+                }}
+                className={`flex-1 py-1.5 px-2 text-xs font-display font-bold cursor-pointer ${
+                  connectMethod === 'oauth' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
+                }`}
+              >
+                Hiveposters OAuth 2.0
+              </button>
               {activeMeta.id === 'youtube' && (
                 <button
                   type="button"
@@ -554,59 +611,144 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   connectMethod === 'token' ? 'bg-[#FF5B37] text-white' : 'text-neutral-700'
                 }`}
               >
-                Official API Access Token
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConnectMethod('oauth');
-                  setConnectError('');
-                }}
-                className={`flex-1 py-1.5 px-2 text-xs font-display font-bold cursor-pointer ${
-                  connectMethod === 'oauth' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
-                }`}
-              >
-                Official OAuth 2.0
+                Access Token (Advanced)
               </button>
             </div>
 
             {connectMethod === 'oauth' ? (
-              <div className="space-y-4">
-                {activeProvider?.oauthConfigured ? (
-                  <div className="p-4 bg-[#B8FF5C]/40 border-2 border-[#0A0A0A] space-y-3">
-                    <div className="flex items-center gap-2 font-display font-bold text-sm text-[#0A0A0A]">
-                      <Check className="w-4 h-4 text-emerald-700" />
-                      <span>{activeMeta.name} OAuth 2.0 is ready!</span>
+              <div className="space-y-4 text-left">
+                {/* Image 1-style Consent Card */}
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-display text-2xl font-black tracking-tight text-[#0A0A0A] leading-tight">
+                        Allow Hiveposters access to your {activeMeta.name} account
+                      </h4>
+                      {activeProvider?.oauthConfigured ? (
+                        <span className="shrink-0 px-2 py-0.5 bg-[#B8FF5C] border border-[#0A0A0A] text-[10px] font-mono font-bold uppercase">
+                          OAuth Live
+                        </span>
+                      ) : (
+                        <span className="shrink-0 px-2 py-0.5 bg-amber-100 border border-[#0A0A0A] text-[10px] font-mono font-bold uppercase">
+                          Setup Needed
+                        </span>
+                      )}
                     </div>
-                    <p className="text-xs text-neutral-700">
-                      Click below to sign in directly on {activeMeta.name} and authorize real followers, profile &amp; posts sync.
+                    <p className="text-xs text-neutral-600 leading-relaxed">
+                      To verify you own this {activeMeta.name} account and analyze your real followers &amp; posts, link it to your Hiveposters account.
                     </p>
-                    <a
-                      href={`/api/oauth/${activeMeta.id}/start`}
-                      className="w-full py-3 bg-[#0A0A0A] hover:bg-[#FF5B37] text-white font-display font-black text-xs uppercase tracking-wider border-2 border-[#0A0A0A] shadow-brutal flex items-center justify-center gap-2"
+                  </div>
+
+                  <div className="border-t border-b border-neutral-200 py-3 space-y-2.5">
+                    <div className="text-xs font-bold text-[#0A0A0A]">
+                      Hiveposters may be able to
+                    </div>
+                    <div className="space-y-2 text-xs text-neutral-700">
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>See your basic profile info (handle, avatar &amp; bio)</span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>View real followers, subscribers &amp; audience stats</span>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Read recent posts, reels or videos &amp; engagement</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] text-neutral-600 space-y-1">
+                    <div className="font-bold text-[#0A0A0A]">Where you can change this link</div>
+                    <p>
+                      To disconnect anytime, go to your Hiveposters Settings or your {activeMeta.name} Account Permissions. Hiveposters uses Official OAuth 2.0 and never stores your password.
+                    </p>
+                  </div>
+
+                  {appSaveMsg && (
+                    <div className="p-2.5 bg-emerald-50 border border-emerald-500 text-xs font-semibold text-emerald-900">
+                      {appSaveMsg}
+                    </div>
+                  )}
+
+                  {connectError && (
+                    <div className="p-3 bg-amber-50 border-2 border-[#0A0A0A] text-xs font-medium text-amber-950 break-words">
+                      {connectError}
+                    </div>
+                  )}
+
+                  {/* One-click App Credentials setup when OAuth keys are missing */}
+                  {(showAppSetup || !activeProvider?.oauthConfigured) && (
+                    <form onSubmit={handleSaveOAuthApp} className="p-3.5 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-display font-bold uppercase text-[#0A0A0A]">
+                          {activeMeta.name} OAuth App Setup ({activeProvider?.docsHint || 'Developer Portal'})
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-600 leading-relaxed">
+                        Add this Authorized Redirect URI in your {activeMeta.name} Developer App, then save your App ID &amp; Secret once:
+                      </p>
+                      <div className="p-2 bg-white border border-neutral-300 font-mono text-[10px] break-all select-all">
+                        {activeProvider?.redirectUri || `http://localhost:5173/api/oauth/${activeMeta.id}/callback`}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          required
+                          value={appIdInput}
+                          onChange={(e) => setAppIdInput(e.target.value)}
+                          placeholder={`${activeProvider?.envKeys?.[0] || 'CLIENT_ID'}`}
+                          className="w-full bg-white border border-[#0A0A0A] px-2.5 py-1.5 text-xs font-mono focus:outline-none"
+                        />
+                        <input
+                          type="password"
+                          required
+                          value={appSecretInput}
+                          onChange={(e) => setAppSecretInput(e.target.value)}
+                          placeholder={`${activeProvider?.envKeys?.[1] || 'CLIENT_SECRET'}`}
+                          className="w-full bg-white border border-[#0A0A0A] px-2.5 py-1.5 text-xs font-mono focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={appSaveLoading}
+                        className="px-3 py-1.5 bg-[#0A0A0A] text-white text-[11px] font-display font-bold cursor-pointer disabled:opacity-60"
+                      >
+                        {appSaveLoading ? 'Saving...' : `Save ${activeMeta.name} App Keys`}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Image 1 Bottom Buttons: Cancel | Agree and continue */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setConnectModalPlatform(null)}
+                      className="w-full py-2.5 px-4 border-2 border-[#0A0A0A] rounded-full bg-white hover:bg-neutral-50 text-xs font-display font-bold text-blue-700 cursor-pointer"
                     >
-                      <span>Continue with {activeMeta.name} OAuth</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </a>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAgreeAndContinue}
+                      disabled={oauthLaunchLoading}
+                      className="w-full py-2.5 px-4 border-2 border-[#0A0A0A] rounded-full bg-[#FF5B37] hover:bg-[#ff4921] text-white text-xs font-display font-bold shadow-brutal-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      {oauthLaunchLoading ? (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>Opening {activeMeta.name}...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Agree and continue</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </button>
                   </div>
-                ) : (
-                  <div className="p-4 bg-amber-50 border-2 border-[#0A0A0A] space-y-2 text-xs">
-                    <div className="font-display font-bold text-amber-950">
-                      OAuth App Keys Required in <code>.env</code>
-                    </div>
-                    <p className="text-neutral-700">
-                      To enable 1-click "{activeMeta.name} OAuth Login" for any user, add these keys from {activeProvider?.docsHint || activeMeta.name} to your <code>.env</code> file:
-                    </p>
-                    <div className="p-2 bg-white border border-[#0A0A0A] font-mono text-[11px]">
-                      {activeProvider?.envKeys?.map((k) => (
-                        <div key={k}>{k}=your_secret_value</div>
-                      ))}
-                    </div>
-                    <p className="text-neutral-600">
-                      Or switch to <strong>Official API Access Token</strong> tab right above to connect immediately using a real {activeMeta.name} access token!
-                    </p>
-                  </div>
-                )}
+                </div>
               </div>
             ) : (
               <form onSubmit={handleConnectSubmit} className="space-y-4">

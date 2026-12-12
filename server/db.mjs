@@ -57,6 +57,13 @@ db.exec(`
     created_at INTEGER NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS oauth_apps (
+    platform TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL DEFAULT '',
+    client_secret TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 export function hashPassword(password) {
@@ -187,4 +194,23 @@ export function upsertConnectedAccount(userId, account) {
     JSON.stringify(account.recentPosts || []),
     account.accessToken || ''
   );
+}
+
+export function getSavedOAuthApp(platform) {
+  const row = db
+    .prepare('SELECT platform, client_id, client_secret FROM oauth_apps WHERE platform = ?')
+    .get(String(platform || '').toLowerCase());
+  if (!row || !row.client_id || !row.client_secret) return null;
+  return { clientId: row.client_id, clientSecret: row.client_secret };
+}
+
+export function upsertOAuthApp(platform, clientId, clientSecret) {
+  db.prepare(`
+    INSERT INTO oauth_apps (platform, client_id, client_secret, updated_at)
+    VALUES (?, ?, ?, datetime('now'))
+    ON CONFLICT(platform) DO UPDATE SET
+      client_id = excluded.client_id,
+      client_secret = excluded.client_secret,
+      updated_at = datetime('now')
+  `).run(String(platform || '').toLowerCase(), String(clientId || '').trim(), String(clientSecret || '').trim());
 }

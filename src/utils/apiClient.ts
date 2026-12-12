@@ -314,6 +314,24 @@ export const apiClient = {
     }
   },
 
+  syncSupabaseSessionCookie: async (): Promise<void> => {
+    try {
+      await requestJson<{ ok: boolean }>('/api/auth/supabase-sync', { method: 'POST' });
+    } catch {
+      // ignore on static host
+    }
+  },
+
+  configureOAuthProvider: async (
+    platform: string,
+    clientId: string,
+    clientSecret: string
+  ): Promise<{ providers: Record<string, ProviderStatusInfo> }> =>
+    requestJson<{ providers: Record<string, ProviderStatusInfo> }>('/api/providers/configure', {
+      method: 'POST',
+      body: JSON.stringify({ platform, clientId, clientSecret }),
+    }),
+
   connectWithToken: async (
     platform: string,
     accessToken: string,

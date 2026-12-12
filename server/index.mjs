@@ -11,6 +11,7 @@ import {
   getUserConnectedAccounts,
   upsertConnectedAccount,
   sanitizeAccountRow,
+  upsertOAuthApp,
 } from './db.mjs';
 import {
   PLATFORMS,
@@ -193,8 +194,41 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // ---------- PROVIDERS STATUS ----------
+    if (pathname === '/api/auth/supabase-sync' && method === 'POST') {
+      if (!currentUser) {
+        return sendJson(res, 401, { error: 'Valid Supabase session required.' });
+      }
+      const session = createSession(currentUser.id);
+      return sendJson(
+        res,
+        200,
+        { ok: true, user: currentUser },
+        { 'Set-Cookie': setSessionCookie(session.token, session.expiresAt) }
+      );
+    }
+
+    // ---------- PROVIDERS STATUS & CONFIGURE ----------
     if (pathname === '/api/providers/status' && method === 'GET') {
+      return sendJson(res, 200, {
+        providers: getProviderConfigs(getOrigin(req)),
+      });
+    }
+
+    if (pathname === '/api/providers/configure' && method === 'POST') {
+      if (!currentUser) {
+        return sendJson(res, 401, { error: 'Please sign in first.' });
+      }
+      const body = await readJsonBody(req);
+      const platform = String(body.platform || '').toLowerCase();
+      const clientId = String(body.clientId || '').trim();
+      const clientSecret = String(body.clientSecret || '').trim();
+      if (!PLATFORMS.includes(platform)) {
+        return sendJson(res, 400, { error: 'Unsupported platform.' });
+      }
+      if (!clientId || !clientSecret) {
+        return sendJson(res, 400, { error: 'Both Client / App ID and Client / App Secret are required.' });
+      }
+      upsertOAuthApp(platform, clientId, clientSecret);
       return sendJson(res, 200, {
         providers: getProviderConfigs(getOrigin(req)),
       });
