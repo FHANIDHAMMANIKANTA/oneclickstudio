@@ -30,9 +30,25 @@ import { LegalModal, LegalModalType } from './LegalModal';
 interface LandingPageProps {
   onEnterApp: () => void;
   onOpenLogin: () => void;
+  onOpenSignup?: () => void;
+  isAuthenticated?: boolean;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenLogin }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onEnterApp,
+  onOpenLogin,
+  onOpenSignup,
+  isAuthenticated = false,
+}) => {
+  const handleStartFree = () => {
+    if (isAuthenticated) {
+      onEnterApp();
+    } else if (onOpenSignup) {
+      onOpenSignup();
+    } else {
+      onEnterApp();
+    }
+  };
   // Accordion state for the 7 FAQ questions
   const [openFaq, setOpenFaq] = useState<number | null>(0); // First question open by default
 
@@ -117,18 +133,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenLogi
 
         {/* Right CTA buttons */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={onOpenLogin}
-            className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 transition-colors cursor-pointer"
-          >
-            Log in
-          </button>
-          <button
-            onClick={onEnterApp}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all cursor-pointer"
-          >
-            Start free
-          </button>
+          {isAuthenticated ? (
+            <button
+              onClick={onEnterApp}
+              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <span>Open Studio</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={onOpenLogin}
+                className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-blue-600 transition-colors cursor-pointer"
+              >
+                Log in
+              </button>
+              <button
+                onClick={handleStartFree}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-lg shadow-sm hover:shadow transition-all cursor-pointer"
+              >
+                Start for free
+              </button>
+            </>
+          )}
         </div>
       </nav>
 
@@ -158,18 +186,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnterApp, onOpenLogi
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <button
-              onClick={onEnterApp}
+              onClick={handleStartFree}
               className="px-7 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-base rounded-xl shadow-md hover:shadow-lg flex items-center gap-2 transition-all cursor-pointer"
             >
-              <span>Get started free</span>
+              <span>{isAuthenticated ? 'Go to Studio' : 'Start for free'}</span>
               <ArrowRight className="w-5 h-5" />
             </button>
-            <button
-              onClick={onEnterApp}
-              className="px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-base rounded-xl border border-slate-200 shadow-sm hover:shadow transition-all cursor-pointer"
-            >
-              See it live
-            </button>
+            {!isAuthenticated && (
+              <button
+                onClick={onOpenLogin}
+                className="px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-base rounded-xl border border-slate-200 shadow-sm hover:shadow transition-all cursor-pointer"
+              >
+                Log in
+              </button>
+            )}
           </div>
 
           {/* Social Platforms Row (Matches Image 2 with Colorful Square Icons + Pinterest) */}

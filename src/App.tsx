@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { LandingPage } from './components/viralflow/LandingPage';
 import { Sidebar, ViralFlowTab } from './components/viralflow/Sidebar';
 import { TopHeader } from './components/viralflow/TopHeader';
-import { AuthModal } from './components/viralflow/AuthModal';
+import { AuthModal, AuthPage } from './components/viralflow/AuthModal';
 
 // Views
 import { DashboardView } from './components/viralflow/views/DashboardView';
@@ -15,11 +15,21 @@ import { MediaView } from './components/viralflow/views/MediaView';
 import { SettingsView } from './components/viralflow/views/SettingsView';
 import { getPendingPost } from './utils/composerStorage';
 import { apiClient, AuthUser, ConnectedAccountData } from './utils/apiClient';
+import { getSupabaseClient, mapSupabaseUser } from './utils/supabaseClient';
 import { AnalyzerPlatform } from './components/viralflow/SocialAccountAnalyzer';
 
 export function App() {
-  // View mode: 'landing' for the public marketing site, 'app' for the creator dashboard
-  const [viewMode, setViewMode] = useState<'app' | 'landing'>('app');
+  // View mode: 'landing' for Home Page, 'auth' for Sign Up / Log In page, 'app' for Studio & Dashboard
+  const [viewMode, setViewMode] = useState<'landing' | 'auth' | 'app'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('tab') || params.get('connected') || params.get('oauth_error') || window.location.hash === '#composer') {
+        return 'app';
+      }
+    }
+    return 'landing';
+  });
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
   const [activeTab, setActiveTab] = useState<ViralFlowTab>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -38,9 +48,11 @@ export function App() {
   const [creditsRemaining, setCreditsRemaining] = useState(245);
 
   useEffect(() => {
+    let mounted = true;
     apiClient
       .getMe()
       .then((res) => {
+        if (!mounted) return;
         setCurrentUser(res.user);
         setConnectedAccounts(res.accounts || []);
         if (typeof window !== 'undefined') {
@@ -49,13 +61,45 @@ export function App() {
           if (connectedParam) {
             setDashboardPlatform(connectedParam);
             setActiveTab('dashboard');
-          } else if (res.user && res.accounts && res.accounts.length > 0 && !params.get('tab')) {
-            setDashboardPlatform(res.accounts[0].platform);
-            setActiveTab('dashboard');
+            setViewMode('app');
+          } else if (res.user) {
+            setViewMode('app');
+            if (res.accounts && res.accounts.length > 0 && !params.get('tab')) {
+              setDashboardPlatform(res.accounts[0].platform);
+              setActiveTab('dashboard');
+            } else if (!params.get('tab')) {
+              setActiveTab('settings');
+            }
           }
         }
       })
       .catch(() => {});
+
+    const sb = getSupabaseClient();
+    const sub = sb?.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_IN' && session?.user) {
+        const mapped = mapSupabaseUser(session.user);
+        if (mapped) {
+          const accs = Array.isArray(session.user.user_metadata?.connected_accounts)
+            ? (session.user.user_metadata.connected_accounts as ConnectedAccountData[])
+            : [];
+          setCurrentUser(mapped);
+          setConnectedAccounts(accs);
+          setViewMode('app');
+          setActiveTab(accs.length > 0 ? 'dashboard' : 'settings');
+          if (accs.length > 0) setDashboardPlatform(accs[0].platform);
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+        setConnectedAccounts([]);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub?.data?.subscription?.unsubscribe();
+    };
   }, []);
   const [composerInitialCaption, setComposerInitialCaption] = useState<string | undefined>(undefined);
   const [composerInitialMedia, setComposerInitialMedia] = useState<{ url: string; type: 'video' | 'image'; name: string } | undefined>(undefined);
@@ -201,14 +245,36 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#FFFDF8] text-[#0A0A0A] font-body selection:bg-[#B8FF5C] selection:text-[#0A0A0A]">
-      {/* 1. Public Landing Page View */}
+      {/* 1. Public Landing Page View (Home Page First) */}
       {viewMode === 'landing' ? (
         <LandingPage
+          isAuthenticated={Boolean(currentUser)}
           onEnterApp={() => setViewMode('app')}
-          onOpenLogin={() => setIsAuthModalOpen(true)}
+          onOpenSignup={() => {
+            setAuthMode('signup');
+            setViewMode('auth');
+          }}
+          onOpenLogin={() => {
+            setAuthMode('login');
+            setViewMode('auth');
+          }}
+        />
+      ) : viewMode === 'auth' ? (
+        /* 2. Supabase Sign Up / Log In Page (Email, Google, Microsoft) */
+        <AuthPage
+          initialMode={authMode}
+          onBackHome={() => setViewMode('landing')}
+          onAuthSuccess={async (user) => {
+            setCurrentUser(user);
+            const me = await apiClient.getMe().catch(() => ({ user, accounts: [] as ConnectedAccountData[] }));
+            const accs = me.accounts || [];
+            setConnectedAccounts(accs);
+            setViewMode('app');
+            setActiveTab('settings');
+          }}
         />
       ) : (
-        /* 2. In-App Command Room View */
+        /* 3. In-App Command Room View */
         <div className="flex h-screen overflow-hidden">
           {/* Collapsible Left Sidebar */}
           <Sidebar
@@ -222,6 +288,7 @@ export function App() {
               setCurrentUser(null);
               setConnectedAccounts([]);
               setActiveTab('settings');
+              setViewMode('landing');
             }}
             onViewLanding={() => setViewMode('landing')}
           />
@@ -310,6 +377,10 @@ export function App() {
                     setActiveTab('dashboard');
                   }}
                   onGoToDashboard={() => setActiveTab('dashboard')}
+                  onOpenAuth={(mode) => {
+                    setAuthMode(mode);
+                    setIsAuthModalOpen(true);
+                  }}
                 />
               )}
             </main>
@@ -317,20 +388,18 @@ export function App() {
         </div>
       )}
 
-      {/* Auth Modal for Sign in / Sign up */}
+      {/* Auth Modal for quick Sign in / Sign up inside App */}
       <AuthModal
         isOpen={isAuthModalOpen}
+        initialMode={authMode}
         onClose={() => setIsAuthModalOpen(false)}
-        onLoginSuccess={(user, accs) => {
+        onLoginSuccess={async (user) => {
           setCurrentUser(user);
+          const me = await apiClient.getMe().catch(() => ({ user, accounts: [] as ConnectedAccountData[] }));
+          const accs = me.accounts || [];
           setConnectedAccounts(accs);
           setViewMode('app');
-          if (accs.length > 0) {
-            setDashboardPlatform(accs[0].platform);
-            setActiveTab('dashboard');
-          } else {
-            setActiveTab('settings');
-          }
+          setActiveTab('settings');
         }}
       />
     </div>

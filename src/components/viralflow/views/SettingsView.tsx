@@ -5,16 +5,14 @@ import {
   ExternalLink,
   CheckCircle2,
   X,
-  Lock,
   ArrowRight,
-  UserPlus,
-  LogIn,
   BarChart3,
   KeyRound,
   AlertCircle,
   Trash2,
   LogOut,
   Check,
+  Sparkles,
 } from 'lucide-react';
 import {
   apiClient,
@@ -95,6 +93,7 @@ export interface SettingsViewProps {
   onAuthChange: (user: AuthUser | null, accounts: ConnectedAccountData[]) => void;
   onAccountConnectedAndAnalyze: (platform: string) => void;
   onGoToDashboard: () => void;
+  onOpenAuth?: (mode: 'login' | 'signup') => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -103,14 +102,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onAuthChange,
   onAccountConnectedAndAnalyze,
   onGoToDashboard,
+  onOpenAuth,
 }) => {
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('signup');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
-
   const [providers, setProviders] = useState<Record<string, ProviderStatusInfo>>({});
   const [oauthBannerError, setOauthBannerError] = useState<string>('');
 
@@ -133,23 +126,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }
     }
   }, []);
-
-  const handleWebsiteAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthLoading(true);
-    try {
-      const res =
-        authMode === 'signup'
-          ? await apiClient.signup({ name: name.trim() || email.split('@')[0], email, password })
-          : await apiClient.login({ email, password });
-      onAuthChange(res.user, res.accounts);
-    } catch (err: any) {
-      setAuthError(err?.message || 'Authentication failed.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
   const handleLogout = async () => {
     await apiClient.logout().catch(() => {});
@@ -180,10 +156,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       let account: ConnectedAccountData;
       if (connectMethod === 'public') {
-        const res = await apiClient.connectPublicChannel(connectModalPlatform, handleInput);
+        const res = await apiClient.connectPublicChannel(
+          connectModalPlatform,
+          handleInput,
+          currentUser?.id,
+          connectedAccounts
+        );
         account = res.account;
       } else {
-        const res = await apiClient.connectWithToken(connectModalPlatform, tokenInput);
+        const res = await apiClient.connectWithToken(
+          connectModalPlatform,
+          tokenInput,
+          currentUser?.id,
+          connectedAccounts
+        );
         account = res.account;
       }
 
@@ -219,7 +205,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleDisconnect = async (platformId: string) => {
     try {
-      const res = await apiClient.disconnectAccount(platformId);
+      const res = await apiClient.disconnectAccount(platformId, currentUser?.id, connectedAccounts);
       onAuthChange(currentUser, res.accounts);
     } catch {}
   };
@@ -285,124 +271,37 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* STEP 1: REAL WEBSITE SIGN UP / LOG IN CARD (when not logged in) */}
+      {/* Supabase Sign-In Banner if not logged in, otherwise directly show 8 social cards */}
       {!currentUser ? (
-        <div className="card-brutal p-6 sm:p-8 bg-white border-2 border-[#0A0A0A] shadow-brutal max-w-2xl mx-auto space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b-2 border-[#0A0A0A]">
-            <div>
-              <span className="px-2 py-0.5 bg-[#0A0A0A] text-[#B8FF5C] text-[10px] font-mono font-black uppercase">
-                STEP 1 · REAL DATABASE ACCOUNT
-              </span>
-              <h3 className="font-display text-2xl font-black text-[#0A0A0A] mt-1">
-                {authMode === 'signup' ? 'Create Your Account' : 'Log In to Your Account'}
-              </h3>
+        <div className="card-brutal p-6 bg-white border-2 border-[#0A0A0A] shadow-brutal flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 border border-emerald-400 text-[10px] font-mono font-bold text-emerald-800 uppercase">
+              <Sparkles className="w-3 h-3" />
+              <span>Supabase Auth Ready</span>
             </div>
-            <div className="flex border-2 border-[#0A0A0A] bg-[#FFFDF8] p-1 gap-1 self-start">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('signup');
-                  setAuthError('');
-                }}
-                className={`px-3 py-1.5 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer ${
-                  authMode === 'signup' ? 'bg-[#FF5B37] text-white' : 'text-neutral-700'
-                }`}
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Sign Up</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('login');
-                  setAuthError('');
-                }}
-                className={`px-3 py-1.5 text-xs font-display font-bold flex items-center gap-1.5 cursor-pointer ${
-                  authMode === 'login' ? 'bg-[#0A0A0A] text-white' : 'text-neutral-700'
-                }`}
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>Log In</span>
-              </button>
-            </div>
+            <h3 className="font-display text-xl font-black text-[#0A0A0A]">
+              Sign up or log in with Google, Microsoft, or Email
+            </h3>
+            <p className="text-xs text-neutral-600">
+              Sign in via Supabase so your 8 connected social media accounts sync safely to your profile.
+            </p>
           </div>
-
-          <form onSubmit={handleWebsiteAuth} className="space-y-4">
-            {authMode === 'signup' && (
-              <div className="space-y-1">
-                <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
-                  Your Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                  className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
-                />
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-mono font-bold uppercase text-neutral-700 block">
-                Password * {authMode === 'signup' && '(minimum 6 characters)'}
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full bg-[#FFFDF8] border-2 border-[#0A0A0A] px-3 py-2.5 text-xs font-bold text-[#0A0A0A] focus:outline-none"
-              />
-            </div>
-
-            {authError && (
-              <div className="p-3 bg-red-50 border-2 border-red-600 text-xs font-mono font-bold text-red-700">
-                {authError}
-              </div>
-            )}
-
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
-              type="submit"
-              disabled={authLoading}
-              className="w-full py-3.5 bg-[#FF5B37] hover:bg-[#ff4921] text-white font-display font-black text-sm uppercase tracking-wide border-2 border-[#0A0A0A] shadow-brutal flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              type="button"
+              onClick={() => onOpenAuth?.('login')}
+              className="px-4 py-2.5 bg-white hover:bg-neutral-50 border-2 border-[#0A0A0A] text-xs font-display font-bold cursor-pointer"
             >
-              {authLoading ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{authMode === 'signup' ? 'Creating Account...' : 'Verifying Credentials...'}</span>
-                </>
-              ) : (
-                <>
-                  <span>{authMode === 'signup' ? 'Sign Up & Connect Social Accounts' : 'Log In & Connect Social Accounts'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+              Log In
             </button>
-          </form>
-
-          <div className="p-3 bg-[#FFFDF8] border border-neutral-300 text-[11px] text-neutral-600 flex items-start gap-2">
-            <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <span>
-              Passwords are salted and hashed with Node.js <code>scrypt</code> inside SQLite (<code>server/hiveposters.db</code>) with HttpOnly session cookies.
-            </span>
+            <button
+              type="button"
+              onClick={() => onOpenAuth?.('signup')}
+              className="px-5 py-2.5 bg-[#FF5B37] hover:bg-[#ff4921] text-white border-2 border-[#0A0A0A] shadow-brutal text-xs font-display font-black cursor-pointer flex items-center gap-1.5"
+            >
+              <span>Start Free / Sign Up</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       ) : (
@@ -416,7 +315,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </span>
             </div>
             <span className="font-mono font-bold text-[11px] bg-white px-2.5 py-0.5 border border-[#0A0A0A] shadow-brutal-sm shrink-0">
-              SQLite + API Active
+              Supabase + Live API
             </span>
           </div>
 

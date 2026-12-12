@@ -75,7 +75,38 @@ const server = http.createServer(async (req, res) => {
     const method = (req.method || 'GET').toUpperCase();
     const cookies = parseCookies(req);
     const sessionToken = cookies.hp_session || '';
-    const currentUser = getSessionUser(sessionToken);
+    let currentUser = getSessionUser(sessionToken);
+
+    // Also accept verified Supabase Auth Bearer sessions seamlessly
+    if (!currentUser && req.headers.authorization?.startsWith('Bearer ')) {
+      const sbToken = req.headers.authorization.slice(7).trim();
+      const sbUrl = String(process.env.VITE_SUPABASE_URL || req.headers['x-supabase-url'] || '').trim().replace(/\/$/, '');
+      const sbKey = String(process.env.VITE_SUPABASE_ANON_KEY || req.headers['x-supabase-anon-key'] || '').trim();
+      if (sbToken && /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(sbUrl) && sbKey) {
+        try {
+          const sbRes = await fetch(`${sbUrl}/auth/v1/user`, {
+            headers: { Authorization: `Bearer ${sbToken}`, apikey: sbKey },
+          });
+          if (sbRes.ok) {
+            const sbUser = await sbRes.json();
+            const sbEmail = String(sbUser?.email || '').trim().toLowerCase();
+            if (sbEmail) {
+              let row = db.prepare('SELECT id, name, email FROM users WHERE email = ?').get(sbEmail);
+              if (!row) {
+                const sbName = String(sbUser?.user_metadata?.full_name || sbUser?.user_metadata?.name || sbEmail.split('@')[0]);
+                const info = db
+                  .prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')
+                  .run(sbName, sbEmail, `supabase:${crypto.randomUUID()}`);
+                row = { id: Number(info.lastInsertRowid), name: sbName, email: sbEmail };
+              }
+              currentUser = row;
+            }
+          }
+        } catch {
+          // ignore invalid supabase verification
+        }
+      }
+    }
 
     if (pathname === '/api/health' && method === 'GET') {
       return sendJson(res, 200, { ok: true, time: new Date().toISOString() });
