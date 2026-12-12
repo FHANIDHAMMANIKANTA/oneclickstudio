@@ -15,12 +15,24 @@ import { MediaView } from './components/viralflow/views/MediaView';
 import { SettingsView } from './components/viralflow/views/SettingsView';
 import { getPendingPost } from './utils/composerStorage';
 import { apiClient, AuthUser, ConnectedAccountData } from './utils/apiClient';
-import { getSupabaseClient, mapSupabaseUser } from './utils/supabaseClient';
+import {
+  getSupabaseClient,
+  mapSupabaseUser,
+  parseOAuthUrlState,
+  clearAuthParamsFromUrl,
+} from './utils/supabaseClient';
 import { AnalyzerPlatform } from './components/viralflow/SocialAccountAnalyzer';
 
 export function App() {
+  const [initialOAuth] = useState(() => parseOAuthUrlState());
+  const [oauthCallbackError, setOauthCallbackError] = useState<string>(() => initialOAuth.errorMessage || '');
+  const [isProcessingOAuth, setIsProcessingOAuth] = useState<boolean>(() => initialOAuth.hasAuthCallback);
+
   // View mode: 'landing' for Home Page, 'auth' for Sign Up / Log In page, 'app' for Studio & Dashboard
   const [viewMode, setViewMode] = useState<'landing' | 'auth' | 'app'>(() => {
+    if (initialOAuth.hasError || initialOAuth.hasAuthCallback) {
+      return 'auth';
+    }
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('tab') || params.get('connected') || params.get('oauth_error') || window.location.hash === '#composer') {
@@ -49,46 +61,49 @@ export function App() {
 
   useEffect(() => {
     let mounted = true;
-    apiClient
-      .getMe()
-      .then((res) => {
-        if (!mounted) return;
-        setCurrentUser(res.user);
-        setConnectedAccounts(res.accounts || []);
-        if (typeof window !== 'undefined') {
-          const params = new URLSearchParams(window.location.search);
-          const connectedParam = params.get('connected') as AnalyzerPlatform | null;
-          if (connectedParam) {
-            setDashboardPlatform(connectedParam);
+    const sb = getSupabaseClient();
+
+    const applyAuthenticatedUser = (user: AuthUser, accs: ConnectedAccountData[]) => {
+      if (!mounted) return;
+      setCurrentUser(user);
+      setConnectedAccounts(accs);
+      setIsProcessingOAuth(false);
+      setOauthCallbackError('');
+      setViewMode('app');
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const connectedParam = params.get('connected') as AnalyzerPlatform | null;
+        if (connectedParam) {
+          setDashboardPlatform(connectedParam);
+          setActiveTab('dashboard');
+        } else if (!params.get('tab')) {
+          if (accs.length > 0) {
+            setDashboardPlatform(accs[0].platform);
             setActiveTab('dashboard');
-            setViewMode('app');
-          } else if (res.user) {
-            setViewMode('app');
-            if (res.accounts && res.accounts.length > 0 && !params.get('tab')) {
-              setDashboardPlatform(res.accounts[0].platform);
-              setActiveTab('dashboard');
-            } else if (!params.get('tab')) {
-              setActiveTab('settings');
-            }
+          } else {
+            setActiveTab('settings');
           }
         }
-      })
-      .catch(() => {});
+      }
+      clearAuthParamsFromUrl();
+    };
 
-    const sb = getSupabaseClient();
+    // 1. Register auth state listener FIRST (handles INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED)
     const sub = sb?.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (event === 'SIGNED_IN' && session?.user) {
+      if (
+        (event === 'INITIAL_SESSION' ||
+          event === 'SIGNED_IN' ||
+          event === 'TOKEN_REFRESHED' ||
+          event === 'USER_UPDATED') &&
+        session?.user
+      ) {
         const mapped = mapSupabaseUser(session.user);
         if (mapped) {
           const accs = Array.isArray(session.user.user_metadata?.connected_accounts)
             ? (session.user.user_metadata.connected_accounts as ConnectedAccountData[])
             : [];
-          setCurrentUser(mapped);
-          setConnectedAccounts(accs);
-          setViewMode('app');
-          setActiveTab(accs.length > 0 ? 'dashboard' : 'settings');
-          if (accs.length > 0) setDashboardPlatform(accs[0].platform);
+          applyAuthenticatedUser(mapped, accs);
         }
       } else if (event === 'SIGNED_OUT') {
         setCurrentUser(null);
@@ -96,11 +111,77 @@ export function App() {
       }
     });
 
+    // 2. Complete any OAuth callback or restore session on initial mount
+    const bootstrapAuth = async () => {
+      try {
+        if (initialOAuth.hasError) {
+          clearAuthParamsFromUrl();
+          if (mounted) {
+            setIsProcessingOAuth(false);
+            setViewMode('auth');
+          }
+          return;
+        }
+
+        if (sb && initialOAuth.hasAuthCallback) {
+          let { data } = await sb.auth.getSession();
+          if (!data.session && initialOAuth.code) {
+            const ex = await sb.auth.exchangeCodeForSession(initialOAuth.code);
+            if (ex.error) throw ex.error;
+            data = { session: ex.data.session };
+          } else if (!data.session && initialOAuth.accessToken && initialOAuth.refreshToken) {
+            const setRes = await sb.auth.setSession({
+              access_token: initialOAuth.accessToken,
+              refresh_token: initialOAuth.refreshToken,
+            });
+            if (setRes.error) throw setRes.error;
+            data = { session: setRes.data.session };
+          }
+
+          if (data.session?.user) {
+            const mapped = mapSupabaseUser(data.session.user);
+            if (mapped) {
+              const accs = Array.isArray(data.session.user.user_metadata?.connected_accounts)
+                ? (data.session.user.user_metadata.connected_accounts as ConnectedAccountData[])
+                : [];
+              applyAuthenticatedUser(mapped, accs);
+              return;
+            }
+          }
+          if (mounted) {
+            setIsProcessingOAuth(false);
+            setOauthCallbackError('Could not complete Google Sign-In session. Please check Supabase Redirect URLs and try again.');
+            setViewMode('auth');
+            clearAuthParamsFromUrl();
+          }
+          return;
+        }
+
+        const res = await apiClient.getMe();
+        if (!mounted) return;
+        if (res.user) {
+          applyAuthenticatedUser(res.user, res.accounts || []);
+        } else {
+          setIsProcessingOAuth(false);
+        }
+      } catch (err: unknown) {
+        if (!mounted) return;
+        setIsProcessingOAuth(false);
+        if (initialOAuth.hasAuthCallback) {
+          setOauthCallbackError(err instanceof Error ? err.message : 'Google Sign-In callback failed.');
+          setViewMode('auth');
+          clearAuthParamsFromUrl();
+        }
+      }
+    };
+
+    bootstrapAuth();
+
     return () => {
       mounted = false;
       sub?.data?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [initialOAuth]);
   const [composerInitialCaption, setComposerInitialCaption] = useState<string | undefined>(undefined);
   const [composerInitialMedia, setComposerInitialMedia] = useState<{ url: string; type: 'video' | 'image'; name: string } | undefined>(undefined);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -260,17 +341,27 @@ export function App() {
           }}
         />
       ) : viewMode === 'auth' ? (
-        /* 2. Supabase Sign Up / Log In Page (Email, Google, Microsoft) */
+        /* 2. Supabase Sign Up / Log In Page (Email & Google) */
         <AuthPage
           initialMode={authMode}
-          onBackHome={() => setViewMode('landing')}
+          initialError={oauthCallbackError}
+          isProcessingOAuth={isProcessingOAuth}
+          onBackHome={() => {
+            setOauthCallbackError('');
+            setViewMode('landing');
+          }}
           onAuthSuccess={async (user) => {
             setCurrentUser(user);
             const me = await apiClient.getMe().catch(() => ({ user, accounts: [] as ConnectedAccountData[] }));
             const accs = me.accounts || [];
             setConnectedAccounts(accs);
             setViewMode('app');
-            setActiveTab('settings');
+            if (accs.length > 0) {
+              setDashboardPlatform(accs[0].platform);
+              setActiveTab('dashboard');
+            } else {
+              setActiveTab('settings');
+            }
           }}
         />
       ) : (

@@ -13,6 +13,8 @@ import {
 
 interface AuthCardProps {
   initialMode?: 'login' | 'signup';
+  initialError?: string;
+  isProcessingOAuth?: boolean;
   onAuthSuccess: (user: AuthUser) => void;
   onBackHome?: () => void;
   onClose?: () => void;
@@ -39,17 +41,10 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const MicrosoftIcon = () => (
-  <svg className="w-4 h-4 shrink-0" viewBox="0 0 21 21" aria-hidden="true">
-    <rect x="1" y="1" width="9" height="9" fill="#F25022" />
-    <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
-    <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
-    <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
-  </svg>
-);
-
 const AuthCard: React.FC<AuthCardProps> = ({
   initialMode = 'signup',
+  initialError = '',
+  isProcessingOAuth = false,
   onAuthSuccess,
   onClose,
 }) => {
@@ -59,7 +54,7 @@ const AuthCard: React.FC<AuthCardProps> = ({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<'google' | 'azure' | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(initialError);
   const [infoMessage, setInfoMessage] = useState('');
 
   const initialCfg = getSupabaseConfig();
@@ -185,6 +180,20 @@ const AuthCard: React.FC<AuthCardProps> = ({
       setLoading(false);
     }
   };
+
+  if (isProcessingOAuth) {
+    return (
+      <div className="bg-white border-2 border-[#0A0A0A] rounded-2xl p-8 max-w-md w-full space-y-4 shadow-brutal-lg text-center">
+        <RefreshCw className="w-8 h-8 animate-spin text-[#FF5B37] mx-auto" />
+        <h2 className="font-display text-xl font-black text-[#0A0A0A]">
+          Completing Google Sign-In...
+        </h2>
+        <p className="text-xs text-slate-600">
+          Verifying your Supabase session and opening your Hiveposters workspace.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white border-2 border-[#0A0A0A] rounded-2xl p-7 sm:p-8 max-w-md w-full space-y-5 relative shadow-brutal-lg text-left">
@@ -403,12 +412,16 @@ const AuthCard: React.FC<AuthCardProps> = ({
 
 interface AuthPageProps {
   initialMode?: 'login' | 'signup';
+  initialError?: string;
+  isProcessingOAuth?: boolean;
   onAuthSuccess: (user: AuthUser) => void;
   onBackHome: () => void;
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({
   initialMode = 'signup',
+  initialError = '',
+  isProcessingOAuth = false,
   onAuthSuccess,
   onBackHome,
 }) => {
@@ -428,7 +441,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-6">
-        <AuthCard initialMode={initialMode} onAuthSuccess={onAuthSuccess} onBackHome={onBackHome} />
+        <AuthCard
+          initialMode={initialMode}
+          initialError={initialError}
+          isProcessingOAuth={isProcessingOAuth}
+          onAuthSuccess={onAuthSuccess}
+          onBackHome={onBackHome}
+        />
       </main>
     </div>
   );

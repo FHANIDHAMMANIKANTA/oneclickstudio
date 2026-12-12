@@ -67,6 +67,11 @@ export function getSupabaseClient(): SupabaseClient | null {
   return cachedClient;
 }
 
+// Eagerly initialize singleton outside React StrictMode double-mount
+if (typeof window !== 'undefined' && isSupabaseConfigured()) {
+  getSupabaseClient();
+}
+
 export function mapSupabaseUser(user: User | null) {
   if (!user) return null;
   const meta = user.user_metadata || {};
@@ -84,5 +89,65 @@ export function getAuthRedirectUrl(): string {
   const url = new URL(window.location.href);
   url.search = '';
   url.hash = '';
+  if (!url.pathname.endsWith('/') && !url.pathname.endsWith('.html')) {
+    url.pathname = `${url.pathname}/`;
+  }
   return url.toString();
+}
+
+export interface ParsedOAuthUrlState {
+  hasError: boolean;
+  errorMessage: string;
+  hasAuthCallback: boolean;
+  code: string | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+}
+
+export function parseOAuthUrlState(): ParsedOAuthUrlState {
+  if (typeof window === 'undefined') {
+    return { hasError: false, errorMessage: '', hasAuthCallback: false, code: null, accessToken: null, refreshToken: null };
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const err = searchParams.get('error_description') || hashParams.get('error_description') || searchParams.get('error') || hashParams.get('error');
+  const code = searchParams.get('code');
+  const accessToken = hashParams.get('access_token');
+  const refreshToken = hashParams.get('refresh_token');
+
+  if (err) {
+    return {
+      hasError: true,
+      errorMessage: err.replace(/\+/g, ' '),
+      hasAuthCallback: false,
+      code: null,
+      accessToken: null,
+      refreshToken: null,
+    };
+  }
+
+  return {
+    hasError: false,
+    errorMessage: '',
+    hasAuthCallback: Boolean(code || accessToken),
+    code,
+    accessToken,
+    refreshToken,
+  };
+}
+
+export function clearAuthParamsFromUrl(): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  ['code', 'error', 'error_code', 'error_description', 'state'].forEach((k) => url.searchParams.delete(k));
+  if (
+    url.hash.includes('access_token=') ||
+    url.hash.includes('error=') ||
+    url.hash.includes('refresh_token=')
+  ) {
+    url.hash = '';
+  }
+  window.history.replaceState({}, '', url.pathname + url.search + url.hash);
 }
