@@ -122,10 +122,19 @@ export function App() {
       ) {
         const mapped = mapSupabaseUser(session.user);
         if (mapped) {
-          const accs = Array.isArray(session.user.user_metadata?.connected_accounts)
-            ? (session.user.user_metadata.connected_accounts as ConnectedAccountData[])
-            : [];
-          applyAuthenticatedUser(mapped, accs);
+          apiClient
+            .getMe()
+            .then((me) => {
+              if (!mounted) return;
+              applyAuthenticatedUser(me.user || mapped, me.accounts || []);
+            })
+            .catch(() => {
+              if (!mounted) return;
+              const accs = Array.isArray(session.user.user_metadata?.connected_accounts)
+                ? (session.user.user_metadata.connected_accounts as ConnectedAccountData[])
+                : [];
+              applyAuthenticatedUser(mapped, accs);
+            });
         }
       } else if (event === 'SIGNED_OUT') {
         setCurrentUser(null);

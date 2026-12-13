@@ -275,6 +275,13 @@ async function verifyTokenDirectHttps(platform: string, token: string): Promise<
 export const apiClient = {
   getMe: async (): Promise<{ user: AuthUser | null; accounts: ConnectedAccountData[] }> => {
     const sb = getSupabaseClient();
+    let backendRes: { user: AuthUser | null; accounts: ConnectedAccountData[] } = { user: null, accounts: [] };
+    try {
+      backendRes = await requestJson<{ user: AuthUser | null; accounts: ConnectedAccountData[] }>('/api/auth/me');
+    } catch {
+      // backend not reachable (e.g., static GitHub Pages)
+    }
+
     if (sb) {
       const { data } = await sb.auth.getSession();
       if (data.session?.user) {
@@ -282,15 +289,14 @@ export const apiClient = {
         const metaAccounts = Array.isArray(data.session.user.user_metadata?.connected_accounts)
           ? (data.session.user.user_metadata.connected_accounts as ConnectedAccountData[])
           : getLocalAccounts(mapped.id);
-        return { user: mapped, accounts: metaAccounts };
+        const byPlatform = new Map<string, ConnectedAccountData>();
+        for (const a of metaAccounts) byPlatform.set(a.platform, a);
+        for (const a of backendRes.accounts || []) byPlatform.set(a.platform, a);
+        return { user: mapped, accounts: Array.from(byPlatform.values()) };
       }
     }
 
-    try {
-      return await requestJson<{ user: AuthUser | null; accounts: ConnectedAccountData[] }>('/api/auth/me');
-    } catch {
-      return { user: null, accounts: [] };
-    }
+    return backendRes;
   },
 
   logout: async () => {
