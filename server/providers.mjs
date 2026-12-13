@@ -414,24 +414,17 @@ export async function fetchAccountWithToken(platform, accessToken) {
 
   switch (platform) {
     case 'instagram': {
-      // Try Facebook Pages -> connected Instagram Business/Creator Account first
-      const pagesRes = await fetch(
-        `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography}&access_token=${encodeURIComponent(token)}`
-      );
-      const pagesData = await pagesRes.json();
-      const igBiz = pagesData?.data?.find((p) => p.instagram_business_account)?.instagram_business_account;
-
-      if (igBiz) {
+      const formatIgAccount = async (igObj, mediaBaseUrl) => {
         const mediaRes = await fetch(
-          `https://graph.facebook.com/v21.0/${igBiz.id}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=9&access_token=${encodeURIComponent(token)}`
+          `${mediaBaseUrl}/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=9&access_token=${encodeURIComponent(token)}`
         );
-        const mediaJson = await mediaRes.json();
+        const mediaJson = await mediaRes.json().catch(() => ({}));
         const recentPosts = (mediaJson?.data || []).map((m) => ({
           id: m.id,
           title: (m.caption || '').slice(0, 90) || 'Instagram Post',
           mediaType: m.media_type,
           thumbnailUrl: m.thumbnail_url || m.media_url || '',
-          permalink: m.permalink || `https://instagram.com/${igBiz.username}`,
+          permalink: m.permalink || `https://instagram.com/${igObj.username}`,
           likes: m.like_count ?? 0,
           comments: m.comments_count ?? 0,
           timestamp: m.timestamp || '',
@@ -439,68 +432,55 @@ export async function fetchAccountWithToken(platform, accessToken) {
         const avgLikes = recentPosts.length
           ? recentPosts.reduce((s, p) => s + (p.likes || 0) + (p.comments || 0), 0) / recentPosts.length
           : 0;
-        const engRate = igBiz.followers_count ? `${((avgLikes / igBiz.followers_count) * 100).toFixed(1)}%` : '—';
-
+        const engRate = igObj.followers_count ? `${((avgLikes / igObj.followers_count) * 100).toFixed(1)}%` : '—';
         return {
           platform: 'instagram',
-          handle: igBiz.username,
-          displayName: igBiz.name || igBiz.username,
-          avatarUrl: igBiz.profile_picture_url || '',
-          bio: igBiz.biography || '',
-          followers: formatCount(igBiz.followers_count ?? 0),
-          following: formatCount(igBiz.follows_count ?? 0),
-          postsCount: formatCount(igBiz.media_count ?? 0),
+          handle: igObj.username,
+          displayName: igObj.name || igObj.username,
+          avatarUrl: igObj.profile_picture_url || '',
+          bio: igObj.biography || '',
+          followers: formatCount(igObj.followers_count ?? 0),
+          following: formatCount(igObj.follows_count ?? 0),
+          postsCount: formatCount(igObj.media_count ?? 0),
           engagementRate: engRate,
-          accountType: 'Instagram Business / Creator',
-          accountUrl: `https://instagram.com/${igBiz.username}`,
+          accountType: igObj.account_type || 'Instagram Business / Creator',
+          accountUrl: `https://instagram.com/${igObj.username}`,
           verified: true,
           sourceType: 'oauth',
           recentPosts,
           accessToken: token,
         };
+      };
+
+      // 1. Facebook Pages -> linked instagram_business_account
+      const pagesRes = await fetch(
+        `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography}&access_token=${encodeURIComponent(token)}`
+      );
+      const pagesData = await pagesRes.json().catch(() => ({}));
+      const igBiz = pagesData?.data?.find((p) => p.instagram_business_account)?.instagram_business_account;
+      if (igBiz) {
+        return formatIgAccount(igBiz, `https://graph.facebook.com/v21.0/${igBiz.id}`);
       }
 
-      // Fallback: Instagram Graph API /me (Instagram Login token)
+      // 2. Meta Business Portfolio -> owned_instagram_accounts
+      const bizRes = await fetch(
+        `https://graph.facebook.com/v21.0/me/businesses?fields=id,name,owned_instagram_accounts{id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography}&access_token=${encodeURIComponent(token)}`
+      );
+      const bizData = await bizRes.json().catch(() => ({}));
+      const ownedIg = bizData?.data?.find((b) => b.owned_instagram_accounts?.data?.length)?.owned_instagram_accounts?.data?.[0];
+      if (ownedIg) {
+        return formatIgAccount(ownedIg, `https://graph.facebook.com/v21.0/${ownedIg.id}`);
+      }
+
+      // 3. Direct Instagram Graph API /me (Instagram Login token)
       const igRes = await fetch(
         `https://graph.instagram.com/v21.0/me?fields=id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography&access_token=${encodeURIComponent(token)}`
       );
       const igData = await igRes.json();
       if (!igRes.ok || igData.error) {
-        throw new Error(igData.error?.message || pagesData?.error?.message || 'Instagram Graph API rejected the token.');
+        throw new Error(igData.error?.message || pagesData?.error?.message || bizData?.error?.message || 'Instagram Graph API rejected the token.');
       }
-
-      const mRes = await fetch(
-        `https://graph.instagram.com/v21.0/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count&limit=9&access_token=${encodeURIComponent(token)}`
-      );
-      const mJson = await mRes.json();
-      const recentPosts = (mJson?.data || []).map((m) => ({
-        id: m.id,
-        title: (m.caption || '').slice(0, 90) || 'Instagram Post',
-        mediaType: m.media_type,
-        thumbnailUrl: m.thumbnail_url || m.media_url || '',
-        permalink: m.permalink || `https://instagram.com/${igData.username}`,
-        likes: m.like_count ?? 0,
-        comments: m.comments_count ?? 0,
-        timestamp: m.timestamp || '',
-      }));
-
-      return {
-        platform: 'instagram',
-        handle: igData.username,
-        displayName: igData.name || igData.username,
-        avatarUrl: igData.profile_picture_url || '',
-        bio: igData.biography || '',
-        followers: formatCount(igData.followers_count ?? 0),
-        following: formatCount(igData.follows_count ?? 0),
-        postsCount: formatCount(igData.media_count ?? 0),
-        engagementRate: '—',
-        accountType: igData.account_type || 'Creator',
-        accountUrl: `https://instagram.com/${igData.username}`,
-        verified: true,
-        sourceType: 'oauth',
-        recentPosts,
-        accessToken: token,
-      };
+      return formatIgAccount(igData, 'https://graph.instagram.com/v21.0/me');
     }
 
     case 'facebook': {
