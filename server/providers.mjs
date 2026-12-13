@@ -452,6 +452,18 @@ export async function fetchAccountWithToken(platform, accessToken) {
         };
       };
 
+      // 0. If direct Instagram Login token (starts with IGA...), query graph.instagram.com directly
+      if (token.startsWith('IGA')) {
+        const igRes = await fetch(
+          `https://graph.instagram.com/v21.0/me?fields=id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography&access_token=${encodeURIComponent(token)}`
+        );
+        const igData = await igRes.json();
+        if (!igRes.ok || igData.error) {
+          throw new Error(igData.error?.message || 'Instagram Login Graph API rejected the token.');
+        }
+        return formatIgAccount(igData, 'https://graph.instagram.com/v21.0/me');
+      }
+
       // 1. Facebook Pages -> linked instagram_business_account
       const pagesRes = await fetch(
         `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography}&access_token=${encodeURIComponent(token)}`
@@ -462,7 +474,37 @@ export async function fetchAccountWithToken(platform, accessToken) {
         return formatIgAccount(igBiz, `https://graph.facebook.com/v21.0/${igBiz.id}`);
       }
 
-      // 2. Meta Business Portfolio -> owned_instagram_accounts
+      // 2. Inspect Business Login granular_scopes target_ids (finds Instagram Pro ID selected in Meta popup even without a linked Page)
+      const metaCreds = getOAuthCredentials('facebook') || getOAuthCredentials('instagram');
+      let targetIgId = '';
+      let grantedScopesInfo = '';
+      if (metaCreds?.clientId && metaCreds?.clientSecret) {
+        const appToken = `${metaCreds.clientId}|${metaCreds.clientSecret}`;
+        const dbgRes = await fetch(
+          `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(appToken)}`
+        );
+        const dbgData = await dbgRes.json().catch(() => ({}));
+        const granular = dbgData?.data?.granular_scopes || [];
+        grantedScopesInfo = granular.map((g) => `${g.scope}(${(g.target_ids || []).length})`).join(', ');
+        for (const g of granular) {
+          if (g.scope?.includes('instagram') && Array.isArray(g.target_ids) && g.target_ids.length > 0) {
+            targetIgId = String(g.target_ids[0]);
+            break;
+          }
+        }
+      }
+
+      if (targetIgId) {
+        const targetRes = await fetch(
+          `https://graph.facebook.com/v21.0/${targetIgId}?fields=id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography&access_token=${encodeURIComponent(token)}`
+        );
+        const targetObj = await targetRes.json().catch(() => ({}));
+        if (targetRes.ok && targetObj?.username) {
+          return formatIgAccount(targetObj, `https://graph.facebook.com/v21.0/${targetIgId}`);
+        }
+      }
+
+      // 3. Meta Business Portfolio -> owned_instagram_accounts
       const bizRes = await fetch(
         `https://graph.facebook.com/v21.0/me/businesses?fields=id,name,owned_instagram_accounts{id,username,name,profile_picture_url,followers_count,follows_count,media_count,biography}&access_token=${encodeURIComponent(token)}`
       );
@@ -472,15 +514,20 @@ export async function fetchAccountWithToken(platform, accessToken) {
         return formatIgAccount(ownedIg, `https://graph.facebook.com/v21.0/${ownedIg.id}`);
       }
 
-      // 3. Direct Instagram Graph API /me (Instagram Login token)
-      const igRes = await fetch(
-        `https://graph.instagram.com/v21.0/me?fields=id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography&access_token=${encodeURIComponent(token)}`
-      );
-      const igData = await igRes.json();
-      if (!igRes.ok || igData.error) {
-        throw new Error(igData.error?.message || pagesData?.error?.message || bizData?.error?.message || 'Instagram Graph API rejected the token.');
+      // 4. Last fallback for unknown token formats (never send EAA Facebook tokens to graph.instagram.com)
+      if (!token.startsWith('EAA')) {
+        const igRes = await fetch(
+          `https://graph.instagram.com/v21.0/me?fields=id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count,biography&access_token=${encodeURIComponent(token)}`
+        );
+        const igData = await igRes.json();
+        if (igRes.ok && !igData.error) {
+          return formatIgAccount(igData, 'https://graph.instagram.com/v21.0/me');
+        }
       }
-      return formatIgAccount(igData, 'https://graph.instagram.com/v21.0/me');
+
+      throw new Error(
+        `Meta authorized the login, but no Instagram Business/Creator account was accessible (${grantedScopesInfo || 'no instagram target_ids'}). Make sure your Instagram Business/Creator account is linked to a Facebook Page or selected in the Meta asset popup.`
+      );
     }
 
     case 'facebook': {
