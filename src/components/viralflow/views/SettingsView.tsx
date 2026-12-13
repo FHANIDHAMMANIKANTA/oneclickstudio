@@ -104,6 +104,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenAuth,
 }) => {
   const [providers, setProviders] = useState<Record<string, ProviderStatusInfo>>({});
+  const [backendOnline, setBackendOnline] = useState<boolean>(true);
   const [oauthBannerError, setOauthBannerError] = useState<string>('');
 
   // Modal state for connecting one of the 8 real social accounts
@@ -122,7 +123,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [refreshingPlatform, setRefreshingPlatform] = useState<string | null>(null);
 
   useEffect(() => {
-    apiClient.getProvidersStatus().then((r) => setProviders(r.providers)).catch(() => {});
+    apiClient
+      .getProvidersStatus()
+      .then((r) => {
+        setProviders(r.providers);
+        setBackendOnline(Boolean(r.providers && Object.keys(r.providers).length > 0));
+      })
+      .catch(() => {
+        setBackendOnline(false);
+      });
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const err = params.get('oauth_error');
@@ -148,6 +157,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setAppSaveMsg('');
     setOauthLaunchLoading(false);
     setConnectMethod('oauth');
+    apiClient
+      .getProvidersStatus()
+      .then((r) => {
+        if (r.providers && Object.keys(r.providers).length > 0) {
+          setProviders(r.providers);
+          setBackendOnline(true);
+        }
+      })
+      .catch(() => {});
   };
 
   const handleAgreeAndContinue = async () => {
@@ -678,8 +696,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                   )}
 
-                  {/* One-click App Credentials setup when OAuth keys are missing */}
-                  {(showAppSetup || !activeProvider?.oauthConfigured) && (
+                  {/* One-click App Credentials setup when OAuth keys are missing on local backend */}
+                  {!backendOnline ? (
+                    <div className="p-3.5 bg-amber-50 border-2 border-[#0A0A0A] space-y-2 text-xs text-amber-950">
+                      <div className="font-display font-bold">
+                        Open Local App for 1-Click {activeMeta.name} OAuth
+                      </div>
+                      <p className="text-[11px] leading-relaxed">
+                        Because GitHub Pages only hosts static files (and cannot store Meta/Google App Secrets securely), start the local backend with <code>npm run dev</code> and open{' '}
+                        <a href="http://localhost:5173/" className="underline font-bold">http://localhost:5173/</a>, or switch to the <strong>Access Token (Advanced)</strong> tab above.
+                      </p>
+                    </div>
+                  ) : (showAppSetup || !activeProvider?.oauthConfigured) && (
                     <form onSubmit={handleSaveOAuthApp} className="p-3.5 bg-[#FFFDF8] border-2 border-[#0A0A0A] space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[11px] font-display font-bold uppercase text-[#0A0A0A]">
