@@ -185,9 +185,10 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
       if (process.env.META_IG_CONFIG_ID?.trim()) {
         p.set('config_id', process.env.META_IG_CONFIG_ID.trim());
         p.set('override_default_response_type', 'true');
-      } else {
-        p.set('scope', 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights');
+        p.set('prompt', 'login');
+        return `https://www.facebook.com/dialog/oauth?${p}`;
       }
+      p.set('scope', 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights');
       return `https://www.facebook.com/v21.0/dialog/oauth?${p}`;
     }
     case 'facebook': {
