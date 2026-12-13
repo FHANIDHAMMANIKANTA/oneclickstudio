@@ -286,8 +286,8 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
         });
         const r = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body });
         const d = await r.json();
-        if (!r.ok || d.error_message || d.error) {
-          throw new Error(d.error_message || d.error?.message || 'Instagram OAuth token exchange failed');
+        if (!r.ok || d.error_message || d.error || !d.access_token) {
+          throw new Error(d.error_message || d.error?.message || 'Instagram OAuth did not return an access token');
         }
         return d.access_token;
       }
@@ -299,7 +299,9 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       });
       const r = await fetch(`https://graph.facebook.com/v21.0/oauth/access_token?${p}`);
       const d = await r.json();
-      if (!r.ok || d.error) throw new Error(d.error?.message || 'Meta OAuth token exchange failed');
+      if (!r.ok || d.error || !d.access_token) {
+        throw new Error(d.error?.message || 'Meta OAuth did not return a valid access token');
+      }
       return d.access_token;
     }
     case 'facebook': {
@@ -311,7 +313,9 @@ export async function exchangeOAuthCode(platform, code, codeVerifier, origin) {
       });
       const r = await fetch(`https://graph.facebook.com/v21.0/oauth/access_token?${p}`);
       const d = await r.json();
-      if (!r.ok || d.error) throw new Error(d.error?.message || 'Meta OAuth token exchange failed');
+      if (!r.ok || d.error || !d.access_token) {
+        throw new Error(d.error?.message || 'Facebook OAuth did not return a valid access token');
+      }
       return d.access_token;
     }
     case 'threads': {
@@ -534,19 +538,20 @@ export async function fetchAccountWithToken(platform, accessToken) {
       const r = await fetch(
         `https://graph.facebook.com/v21.0/me/accounts?fields=id,name,username,about,fan_count,followers_count,picture{url},posts.limit(6){message,full_picture,permalink_url,created_time}&access_token=${encodeURIComponent(token)}`
       );
-      const d = await r.json();
-      if (!r.ok || d.error) throw new Error(d.error?.message || 'Facebook Graph API rejected the token.');
-      const page = d.data?.[0];
+      const d = await r.json().catch(() => ({}));
+      let page = r.ok && !d.error ? d.data?.[0] : null;
       if (!page) {
         const meRes = await fetch(`https://graph.facebook.com/v21.0/me?fields=id,name,picture{url}&access_token=${encodeURIComponent(token)}`);
-        const me = await meRes.json();
-        if (!meRes.ok || me.error) throw new Error(me.error?.message || 'No Facebook Page found on this token.');
+        const me = await meRes.json().catch(() => ({}));
+        if (!meRes.ok || me.error) {
+          throw new Error(d.error?.message || me.error?.message || 'Facebook Graph API rejected the token.');
+        }
         return {
           platform: 'facebook',
           handle: me.id,
           displayName: me.name,
           avatarUrl: me.picture?.data?.url || '',
-          bio: 'Personal Facebook Profile (Connect a Facebook Page for fan & post metrics)',
+          bio: 'Personal Facebook Profile (Link a Facebook Page for fan & post metrics)',
           followers: '0',
           following: '0',
           postsCount: '0',
