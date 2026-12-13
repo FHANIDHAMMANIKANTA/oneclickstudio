@@ -89,6 +89,27 @@ export function App() {
       apiClient.syncSupabaseSessionCookie().catch(() => {});
     };
 
+    // 0. If returning from Meta/social HTTPS OAuth bridge back to local dev server, forward safely to loopback API callback
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      const st = searchParams.get('state') || '';
+      if (st.startsWith('hp_local|')) {
+        const parts = st.split('|');
+        const plat = parts[1] || '';
+        const targetOrigin = decodeURIComponent(parts[2] || '');
+        if (
+          /^[a-z]+$/.test(plat) &&
+          /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d{2,5})?$/.test(targetOrigin) &&
+          window.location.origin !== targetOrigin
+        ) {
+          window.location.replace(`${targetOrigin}/api/oauth/${plat}/callback${window.location.search}`);
+          return () => {
+            mounted = false;
+          };
+        }
+      }
+    }
+
     // 1. Register auth state listener FIRST (handles INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED)
     const sub = sb?.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;

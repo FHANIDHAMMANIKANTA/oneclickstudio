@@ -109,6 +109,10 @@ export function parseOAuthUrlState(): ParsedOAuthUrlState {
     return { hasError: false, errorMessage: '', hasAuthCallback: false, code: null, accessToken: null, refreshToken: null };
   }
   const searchParams = new URLSearchParams(window.location.search);
+  const stateParam = searchParams.get('state') || '';
+  if (stateParam.startsWith('hp_local|')) {
+    return { hasError: false, errorMessage: '', hasAuthCallback: false, code: null, accessToken: null, refreshToken: null };
+  }
   const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
   const hashParams = new URLSearchParams(hashRaw);
 

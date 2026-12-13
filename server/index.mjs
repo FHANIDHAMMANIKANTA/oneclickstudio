@@ -253,7 +253,12 @@ const server = http.createServer(async (req, res) => {
         return redirect(res, `/?tab=settings&oauth_error=${msg}&platform=${platform}`);
       }
 
-      const state = crypto.randomBytes(24).toString('hex');
+      const nonce = crypto.randomBytes(20).toString('hex');
+      const needsHttpsLocalBridge =
+        !cfg.redirectUri.startsWith(origin) && origin.startsWith('http://');
+      const state = needsHttpsLocalBridge
+        ? `hp_local|${platform}|${encodeURIComponent(origin)}|${nonce}`
+        : nonce;
       const codeVerifier = crypto.randomBytes(32).toString('base64url');
       db.prepare(
         'INSERT INTO oauth_states (state, user_id, platform, code_verifier, created_at) VALUES (?, ?, ?, ?, ?)'

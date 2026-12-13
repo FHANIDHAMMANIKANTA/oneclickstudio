@@ -68,22 +68,32 @@ export function getOrigin(req) {
   return `${proto}://${host}`;
 }
 
+export function getMetaRedirectUri(origin, platform) {
+  if (process.env.META_REDIRECT_URI?.trim()) {
+    return process.env.META_REDIRECT_URI.trim();
+  }
+  if (origin.startsWith('https://')) {
+    return `${origin}/api/oauth/${platform}/callback`;
+  }
+  return 'https://fhanidhammanikanta.github.io/oneclickstudio/';
+}
+
 export function getProviderConfigs(origin = 'http://localhost:5173') {
   return {
     instagram: {
       id: 'instagram',
       label: 'Instagram',
       oauthConfigured: Boolean(getOAuthCredentials('instagram')),
-      envKeys: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'],
-      redirectUri: `${origin}/api/oauth/instagram/callback`,
-      docsHint: 'Meta Developer App (Instagram API with Instagram Login)',
+      envKeys: ['META_APP_ID', 'META_APP_SECRET'],
+      redirectUri: getMetaRedirectUri(origin, 'instagram'),
+      docsHint: 'Meta Developer App (Instagram API Unified / Facebook Login for Business)',
     },
     facebook: {
       id: 'facebook',
       label: 'Facebook',
       oauthConfigured: Boolean(getOAuthCredentials('facebook')),
       envKeys: ['META_APP_ID', 'META_APP_SECRET'],
-      redirectUri: `${origin}/api/oauth/facebook/callback`,
+      redirectUri: getMetaRedirectUri(origin, 'facebook'),
       docsHint: 'Meta Developer App (Facebook Login + Pages API)',
     },
     threads: {
@@ -91,7 +101,7 @@ export function getProviderConfigs(origin = 'http://localhost:5173') {
       label: 'Threads',
       oauthConfigured: Boolean(getOAuthCredentials('threads')),
       envKeys: ['META_APP_ID', 'META_APP_SECRET'],
-      redirectUri: `${origin}/api/oauth/threads/callback`,
+      redirectUri: getMetaRedirectUri(origin, 'threads'),
       docsHint: 'Meta Developer App (Threads API)',
     },
     youtube: {
@@ -170,9 +180,14 @@ export function buildOAuthAuthorizeUrl(platform, state, codeVerifier, origin) {
         client_id: creds.clientId,
         redirect_uri: redirectUri,
         state,
-        scope: 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights',
         response_type: 'code',
       });
+      if (process.env.META_IG_CONFIG_ID?.trim()) {
+        p.set('config_id', process.env.META_IG_CONFIG_ID.trim());
+        p.set('override_default_response_type', 'true');
+      } else {
+        p.set('scope', 'instagram_basic,pages_show_list,pages_read_engagement,instagram_manage_insights');
+      }
       return `https://www.facebook.com/v21.0/dialog/oauth?${p}`;
     }
     case 'facebook': {
